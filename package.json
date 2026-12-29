@@ -1,0 +1,33 @@
+{
+  "name": "@agentbag/root",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm db:start && pnpm --filter @agentbag/web dev",
+    "build": "pnpm -r build",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "test": "pnpm db:start && pnpm -r test",
+    "account": "pnpm --filter @agentbag/web account",
+    "packs:publish": "pnpm --filter @agentbag/web packs:publish",
+    "catalogue:publish": "pnpm --filter @agentbag/web catalogue:publish",
+    "db:start": "node scripts/dev-db.mjs start",
+    "db:stop": "node scripts/dev-db.mjs stop",
+    "db:status": "node scripts/dev-db.mjs status",
+    "db:reset": "node scripts/dev-db.mjs reset"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

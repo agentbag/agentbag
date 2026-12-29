@@ -1,0 +1,1 @@
+ALTER TABLE "machine" ADD COLUMN "is_named_by_user" boolean DEFAULT false NOT NULL;

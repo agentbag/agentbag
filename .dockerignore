@@ -1,0 +1,35 @@
+# dependencies and build output
+**/node_modules
+**/dist
+**/.output
+**/.nitro
+**/.tanstack
+**/.vinxi
+**/coverage
+**/*.tsbuildinfo
+
+# secrets and local settings
+**/.env*
+.claude
+.mcp.json
+.remember
+.playwright-mcp
+
+# tests and the local database
+**/test-results
+**/playwright-report
+**/.pgdata
+
+# not part of the build
+.git
+.gitattributes
+.gitignore
+.dockerignore
+*.md
+Dockerfile
+biome.json
+brand
+docker
+docs
+open
+scripts

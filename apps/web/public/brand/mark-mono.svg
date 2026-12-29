@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
+  <title>AgentBag</title>
+  <mask id="m"><rect width="64" height="64" fill="#fff"/>
+    <path d="M19.8 31l8 8.2-8 8.2" fill="none" stroke="#000" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M43.8 31.6v15.2" fill="none" stroke="#000" stroke-width="6.4" stroke-linecap="round"/></mask>
+  <g mask="url(#m)"><path d="M20 21V19.5a12 12 0 0 1 24 0V21" fill="none" stroke="currentColor" stroke-width="6.5"/><path d="M7.43 22.33A4 4 0 0 1 11.37 19L52.63 19A4 4 0 0 1 56.57 22.33L61.5 51.24A7.5 7.5 0 0 1 54.11 60L9.89 60A7.5 7.5 0 0 1 2.5 51.24Z" fill="currentColor"/></g>
+</svg>

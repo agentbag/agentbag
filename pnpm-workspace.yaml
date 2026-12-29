@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# `pnpm add` writes exact versions.
+savePrefix: ""
+
+# Refuse releases younger than 24 hours.
+minimumReleaseAge: 1440
+
+# Install scripts are blocked unless listed here.
+allowBuilds:
+  # Its script only checks and speeds up a binary that is already installed.
+  esbuild: false

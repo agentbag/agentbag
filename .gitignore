@@ -1,0 +1,38 @@
+# dependencies and build output
+node_modules/
+dist/
+.output/
+.vinxi/
+.nitro/
+.tanstack/
+coverage/
+*.tsbuildinfo
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.claude/worktrees/
+
+# Marks a second checkout made for one piece of work (apps/web/test-checkout.ts)
+.checkout.json
+CLAUDE.local.md
+
+# tools
+.remember/
+.playwright-mcp/
+test-results/
+playwright-report/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# local database and task cache
+.pgdata/
+.turbo/
+__unconfig*

@@ -1,0 +1,32 @@
+{
+  "slug": "git-and-quality",
+  "name": "Git and quality",
+  "summary": "Clear commits and pull requests, bugs reproduced before they are fixed, and a last check before work is called done.",
+  "tier": "free",
+  "agents": [
+    "claude",
+    "codex",
+    "copilot",
+    "cursor",
+    "grok",
+    "gemini",
+    "antigravity",
+    "opencode",
+    "devin",
+    "cline",
+    "amp",
+    "droid",
+    "kiro",
+    "qwen",
+    "goose",
+    "zed",
+    "junie"
+  ],
+  "version": "1.0.3",
+  "changelog": {
+    "1.0.3": "After three failed fixes the agent looks for the cause once more, then hands over. The report takes its form from the pack \"Done means verified\" where that is there.",
+    "1.0.2": "Listed for every supported agent. The files are the same as in 1.0.1.",
+    "1.0.1": "The review before done reads staged changes too, and compares in a separate worktree instead of touching uncommitted work.",
+    "1.0.0": "First release: commit messages, pull requests, review before done, and bug fixing."
+  }
+}

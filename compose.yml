@@ -1,0 +1,115 @@
+# Your own AgentBag: the server, its database, and a step that prepares it.
+# Settings come from .env, see .env.example. docs/self-hosting.md explains the rest.
+name: agentbag
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  logging:
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: "5"
+
+services:
+  web:
+    <<: *service
+    build: .
+    image: agentbag-web:local
+    environment:
+      ACCOUNT_STORAGE_MB: ${ACCOUNT_STORAGE_MB:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+      DATABASE_URL: postgres://agentbag:${POSTGRES_PASSWORD:?}@postgres:5432/agentbag
+      HOST: 0.0.0.0
+      LATEST_CLIENT_VERSION: ${LATEST_CLIENT_VERSION:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # Without a colon: set to nothing, it switches the MCP servers screen off.
+      MCP_REGISTRY_URL: ${MCP_REGISTRY_URL-https://registry.modelcontextprotocol.io}
+      NODE_ENV: production
+      PORT: "3000"
+      SIGNUP: ${SIGNUP:-}
+      SKILLS_FROM_GITHUB: ${SKILLS_FROM_GITHUB:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+    # Only this computer reaches it. Your proxy adds https and opens it to others.
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      prepare: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    stop_grace_period: 15s
+
+  # Runs once at each start, before the server: updates the tables and writes
+  # the free packs into the database.
+  prepare:
+    <<: *service
+    build: .
+    image: agentbag-web:local
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - node migrate/src/server/db/migrate.mjs && node migrate/packs-publish.mjs --from migrate/packs
+    environment:
+      DATABASE_URL: postgres://agentbag:${POSTGRES_PASSWORD:?}@postgres:5432/agentbag
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Runs once at each `docker compose up`, next to the server: reads the skills of
+  # the catalogue from GitHub. When GitHub does not answer, the catalogue stays as
+  # it was. SKILLS_FROM_GITHUB=off: it asks nobody.
+  catalogue:
+    <<: *service
+    build: .
+    image: agentbag-web:local
+    restart: "no"
+    command: ["node", "migrate/catalogue-publish.mjs"]
+    environment:
+      DATABASE_URL: postgres://agentbag:${POSTGRES_PASSWORD:?}@postgres:5432/agentbag
+      SKILLS_FROM_GITHUB: ${SKILLS_FROM_GITHUB:-}
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+
+  postgres:
+    <<: *service
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: agentbag
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: agentbag
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    # Starts as root to own the data folder, then becomes the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    volumes:
+      - pgdata:/var/lib/postgresql
+    tmpfs: [/tmp, /run/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U agentbag -d agentbag"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    shm_size: 256m
+    stop_grace_period: 60s
+
+volumes:
+  pgdata:
