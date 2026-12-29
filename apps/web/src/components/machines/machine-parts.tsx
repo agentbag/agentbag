@@ -14,6 +14,7 @@ const WHAT: Record<BagPart, string> = {
   mcp: "The servers your agents connect to, without their secrets.",
   hooks: "Commands your agents run at set moments, and their scripts.",
   memory: `Claude Code's notes on your projects. Switched on here, new notes are sent; the ones already on that machine wait until you run ${CLI_NAME} setup there.`,
+  plugins: `The plugins of your bag, which your agents are then asked to download. They are other people's programs. The ones already on that machine wait until you run ${CLI_NAME} parts on plugins there.`,
 }
 
 /** Which parts of the bag one machine syncs. */
@@ -35,8 +36,9 @@ export function MachineParts({ machine }: { machine: Machine }) {
         // What it does with memory is known only there, so no switch shows it.
         <p className="text-muted-foreground text-sm">
           The tool on this machine is too old for this choice. It syncs every
-          part, and memory only if you said yes to it there. To choose, update
-          it on the machine: <Command>npx {CLI_NAME}@latest sync</Command>
+          part but plugins, and memory only if you said yes to it there. To
+          choose, update it on the machine:{" "}
+          <Command>npx {CLI_NAME}@latest sync</Command>
         </p>
       ) : (
         <>
@@ -47,11 +49,20 @@ export function MachineParts({ machine }: { machine: Machine }) {
                 title={part.name}
                 label={`${part.name} on ${machine.name}`}
                 checked={part.on}
-                disabled={false}
+                disabled={part.isUnknownThere}
                 onChange={(on) => choose({ id: machine.id, part: part.id, on })}
               >
-                {WHAT[part.id]}
-                {nextOf(part)}
+                {part.isUnknownThere ? (
+                  <>
+                    The tool on this machine is too old for this part. Update it
+                    there: <Command>npx {CLI_NAME}@latest sync</Command>
+                  </>
+                ) : (
+                  <>
+                    {WHAT[part.id]}
+                    {nextOf(part)}
+                  </>
+                )}
               </SwitchCard>
             ))}
           </div>

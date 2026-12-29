@@ -4,7 +4,7 @@ import { skill } from "../packs/testing"
 import { collect } from "./collect"
 import { licenceOf } from "./licence"
 import type { SkillSource } from "./sources"
-import { SOURCES } from "./sources"
+import { SOURCES, skillsOf } from "./sources"
 import { archiveOf, COMMIT, MIT, OTHER_COMMIT, type TestEntry } from "./testing"
 
 const fetched = vi.spyOn(globalThis, "fetch")
@@ -16,7 +16,7 @@ const source = (skills: string[], more: Partial<SkillSource> = {}) => ({
   commit: COMMIT,
   licence: "MIT" as const,
   folder: "skills",
-  skills,
+  skills: { other: skills },
   ...more,
 })
 
@@ -49,6 +49,28 @@ test("a source gives its good skills, each with the licence", async () => {
     licence: "MIT",
     path: "skills/tidy",
   })
+})
+
+test("each skill has the category that the list gives it", async () => {
+  await answer([
+    { name: "LICENSE", text: MIT },
+    { name: "tidy/SKILL.md", text: skill("tidy") },
+    { name: "deep/ship/SKILL.md", text: skill("ship") },
+    { name: "other/SKILL.md", text: skill("other") },
+  ])
+  // Here the skills are at the top of the repository, without a folder.
+  const from = { ...source([]), folder: "" }
+  const { skills, refused } = await collect({
+    ...from,
+    skills: { reviews: ["tidy"], testing: ["deep/ship"] },
+  })
+  expect(refused).toEqual([])
+  expect(
+    skills.map(({ name, path, category }) => [name, path, category])
+  ).toEqual([
+    ["tidy", "tidy", "reviews"],
+    ["ship", "deep/ship", "testing"],
+  ])
 })
 
 test("a file that is only named like a licence does not stand for one", async () => {
@@ -103,11 +125,17 @@ test("an archive of another commit than the pinned one is refused", async () => 
 
 test("the list in the repository is well formed", () => {
   expect(licenceOf(MIT)).toBe("MIT")
-  const paths = SOURCES.flatMap(({ repository, folder, skills }) =>
-    skills.map((name) => `${repository}/${folder}/${name}`)
+  const paths = SOURCES.flatMap((source) =>
+    skillsOf(source).map(({ path }) => `${source.repository}/${path}`)
   )
   expect(new Set(paths).size).toBe(paths.length)
-  for (const { commit, repository } of SOURCES) {
+  const repositories = SOURCES.map(({ repository }) => repository)
+  expect(new Set(repositories).size).toBe(repositories.length)
+  for (const source of SOURCES) {
+    const { commit, repository, skills } = source
+    // A list by hand forgets, so nothing in it may be left without a kind.
+    expect(skills).not.toHaveProperty("other")
+    expect(skillsOf(source).length).toBeGreaterThan(0)
     expect(commit).toMatch(/^[0-9a-f]{40}$/)
     expect(repository).toMatch(/^[\w-]+\/[\w.-]+$/)
   }

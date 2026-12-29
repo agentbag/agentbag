@@ -37,17 +37,16 @@ export function PublicBag({
       <div className="grid gap-10 lg:grid-cols-[2fr_1fr] lg:gap-12">
         <Block title="Skills">
           {skills.length > 0 ? (
-            <ul className="flex flex-col divide-y border-y">
+            // The size and the wrapping are set once here: a bag can list 60 skills.
+            <ul className="flex flex-col divide-y break-words border-y text-base">
               {skills.map(({ name, description, pack }) => (
                 <li key={name} className="flex flex-col gap-1 py-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="min-w-0 break-words font-medium font-mono text-base">
-                      {name}
-                    </h3>
+                    <h3 className="min-w-0 font-medium font-mono">{name}</h3>
                     {pack && <Badge variant="outline">{pack}</Badge>}
                   </div>
                   {description && (
-                    <p className="max-w-[70ch] text-pretty break-words text-base text-muted-foreground">
+                    <p className="max-w-[70ch] text-pretty text-muted-foreground">
                       {description}
                     </p>
                   )}

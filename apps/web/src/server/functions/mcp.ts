@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
+import { RUN_KINDS, type RunKind } from "@/lib/mcp-catalog"
 import * as mcpCatalogView from "../services/mcpCatalogView"
 import { hideFaults } from "./faults"
 import { signedInAccount } from "./signed-in"
@@ -13,6 +14,8 @@ export const mcpScreen = createServerFn()
     )
   )
 
+const Kind = z.enum(Object.keys(RUN_KINDS) as [RunKind, ...RunKind[]])
+
 /** One page of the catalogue. An empty query is the start of it. */
 export const searchMcp = createServerFn()
   .validator(
@@ -20,6 +23,8 @@ export const searchMcp = createServerFn()
       bagId: z.uuid(),
       query: z.string().max(200),
       offset: z.int().nonnegative().max(1_000),
+      kind: Kind.optional(),
+      inBag: z.boolean().optional(),
     })
   )
   .handler(

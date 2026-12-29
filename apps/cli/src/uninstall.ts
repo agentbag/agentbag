@@ -11,6 +11,7 @@ import { restoreInstructions } from "./adapters/instructions.ts"
 import { type McpDialect, mcpServers } from "./adapters/mcp.ts"
 import { otherHooks, otherMcp, rootOfHooks } from "./adapters/others.ts"
 import { removeOwnHooks } from "./adapters/own-hooks.ts"
+import { pluginsAt } from "./adapters/plugins.ts"
 import { decode, editText, readBackup, readText } from "./adapters/settings.ts"
 import type { Place, Source } from "./adapters/types.ts"
 import { Refused, writeInside } from "./disk.ts"
@@ -105,7 +106,10 @@ export async function takeBackFrom(
       await attempt(path, () =>
         restoreInstructions(place, { agent, path }, items)
       )
-    else if ((kind === "mcp" || kind === "hooks") && agent) {
+    else if (kind === "plugins" && agent) {
+      const source = pluginsAt(place, agent, path)
+      if (source) await attempt(path, () => removeCreated(place, source))
+    } else if ((kind === "mcp" || kind === "hooks") && agent) {
       const at = placeAt(place, agent, kind, path)
       const source =
         kind === "mcp" ? mcpAt(at, agent, path) : hooksAt(at, agent, path)
@@ -217,7 +221,7 @@ async function restoreExactly(place: Place, path: string): Promise<void> {
   const isToml = path.endsWith(".toml")
   const parse = isToml ? parseToml : parseJson
   const comments = (isToml ? tomlCommentsOf : commentsOf)(text)
-  const now = parse(text)
+  const now = withoutEmptyList(path, parse(text))
   if (backup === null) {
     const isEmpty =
       comments.length === 0 &&
@@ -229,7 +233,7 @@ async function restoreExactly(place: Place, path: string): Promise<void> {
     return
   }
   const before = decode(backup)
-  const old = compact(parse(before))
+  const old = compact(withoutEmptyList(path, parse(before)))
   const left = compact(now)
   if (!isObject(old) || !isObject(left)) return
   const oldComments = (isToml ? tomlCommentsOf : commentsOf)(before)
@@ -249,9 +253,29 @@ const OUR_KEYS = [
   "amp.mcpServers",
   "context_servers",
   "hooks",
+  "enabledPlugins",
+  "extraKnownMarketplaces",
+  "plugins",
+  "plugin",
   CLI_NAME,
   ...Object.values(EVENT_NAMES),
 ]
+
+/** OpenCode's plugins are a list, which is empty when ours are out of it. */
+function withoutEmptyList(path: string, settings: unknown): unknown {
+  if (!basename(path).startsWith("opencode.json") || !isObject(settings))
+    return settings
+  return Object.fromEntries(
+    Object.entries(settings).filter(
+      ([key, value]) =>
+        !(
+          (key === "plugin" || key === "plugins") &&
+          Array.isArray(value) &&
+          value.length === 0
+        )
+    )
+  )
+}
 
 function isEmptyValue(value: unknown): boolean {
   return isObject(value) && Object.keys(value).length === 0

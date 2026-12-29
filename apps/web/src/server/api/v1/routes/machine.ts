@@ -1,4 +1,5 @@
 import {
+  BAG_PARTS,
   LogoutRequest,
   MeRequest,
   MeResponse,
@@ -23,6 +24,8 @@ import {
 const meRoute = createRoute({
   method: "get",
   path: "/me",
+  operationId: "getMe",
+  summary: "The account, its limits and this machine",
   middleware: [bearer] as const,
   request: { query: MeRequest },
   responses: {
@@ -34,6 +37,8 @@ const meRoute = createRoute({
 const updateRoute = createRoute({
   method: "patch",
   path: "/machine",
+  operationId: "updateMachine",
+  summary: "Change what is known about this machine, or what it syncs",
   middleware: [bearer, smallBody] as const,
   request: { body: { ...json(UpdateMachineRequest), required: true } },
   responses: {
@@ -45,6 +50,8 @@ const updateRoute = createRoute({
 const skillUpdatesRoute = createRoute({
   method: "patch",
   path: "/skill-updates",
+  operationId: "updateSkillUpdates",
+  summary: "Change the account's setting for skill updates",
   middleware: [bearer, smallBody] as const,
   request: { body: { ...json(UpdateSkillUpdatesRequest), required: true } },
   responses: {
@@ -56,6 +63,8 @@ const skillUpdatesRoute = createRoute({
 const logoutRoute = createRoute({
   method: "post",
   path: "/logout",
+  operationId: "logout",
+  summary: "End this machine's token",
   middleware: [bearer, smallBody] as const,
   request: { body: json(LogoutRequest) },
   responses: {
@@ -63,6 +72,9 @@ const logoutRoute = createRoute({
     ...errors(400, 401),
   },
 })
+
+/** What a tool may choose about here. A later one knows more than that. */
+const parts = [...BAG_PARTS]
 
 export const machineRoutes = createRouter<SignedIn>()
   .openapi(meRoute, async (c) => {
@@ -75,9 +87,10 @@ export const machineRoutes = createRouter<SignedIn>()
     return c.json(
       {
         account: { id: accountId, email },
-        plan,
+        // See `MeResponse`.
+        plan: plan === "max" ? "pro" : plan,
         limits: limitsOf(plan),
-        machine: { id, name, bagId, readOnly, agentsOff, partsOff },
+        machine: { id, name, bagId, readOnly, agentsOff, partsOff, parts },
         skillUpdates: await skillUpdates.read(accountId),
       },
       200
@@ -86,7 +99,10 @@ export const machineRoutes = createRouter<SignedIn>()
   .openapi(updateRoute, async (c) => {
     const { id, name, bagId, readOnly, agentsOff, partsOff } =
       await machines.update(c.var.machine, c.req.valid("json"))
-    return c.json({ id, name, bagId, readOnly, agentsOff, partsOff }, 200)
+    return c.json(
+      { id, name, bagId, readOnly, agentsOff, partsOff, parts },
+      200
+    )
   })
   .openapi(skillUpdatesRoute, async (c) => {
     const { accountId } = c.var.machine

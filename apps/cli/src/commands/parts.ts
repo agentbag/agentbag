@@ -9,12 +9,15 @@ import { activeAdapters, commonSources } from "../adapters/index.ts"
 import type { Place } from "../adapters/types.ts"
 import { noteAdoption } from "../agent-choice.ts"
 import { findChanges, scanAll } from "../changes.ts"
+import { choiceIn } from "../choice.ts"
 import { clean, type Io, UserError } from "../io.ts"
 import { open, withMachine } from "../open.ts"
 import {
   explainMemory,
+  explainPlugins,
   followParts,
   forgetLocal,
+  noteAsked,
   setPartsOff,
 } from "../part-choice.ts"
 import { activeConsent } from "../state.ts"
@@ -31,10 +34,17 @@ export async function partsCommand(
     throw new UserError("Use: parts on <part>, parts off <part>, parts list")
   const part = partNamed(name)
   await withMachine(io, async (machine) => {
-    if (!(await machine.client.me()).machine.partsOff)
+    const { partsOff: isKnown, unknown } = choiceIn(
+      (await machine.client.me()).machine
+    )
+    if (!isKnown)
       throw new UserError("This server cannot switch parts on or off yet.")
+    if (unknown.includes(part))
+      throw new UserError(
+        `This server cannot hold ${PART_NAMES[part].toLowerCase()} yet.`
+      )
     await catchUp(io, machine)
-    const { partsOff } = (await machine.client.me()).machine
+    const { partsOff } = choiceIn((await machine.client.me()).machine)
     // First what was chosen before, so that it does not undo this choice.
     const notes = await followParts(machine, partsOff)
     if (action === "on") await switchOn(io, machine, part)
@@ -63,7 +73,7 @@ async function switchOff(
 ): Promise<void> {
   const { client, config } = machine
   await client.updateMachine({ partChoice: { part, on: false } })
-  if (part === "memory") config.isMemoryAsked = true
+  noteAsked(config, part)
   const result = await runStep(machine, "sync")
   io.out(
     `${PART_NAMES[part]}: off on this machine. What was written for it was taken back, and your bag stays as it is.`
@@ -83,6 +93,7 @@ async function switchOn(
 ): Promise<void> {
   const { client, config, place } = machine
   if (part === "memory") explainMemory(io)
+  if (part === "plugins") explainPlugins(io)
   const shown = io.isTerminal ? await showNew(io, machine, part) : null
   await client.updateMachine({ partChoice: { part, on: true } })
   if (shown) {
@@ -98,7 +109,7 @@ async function switchOn(
     await state.saveLedger(ledger)
     await state.saveConfig(config)
   }
-  if (part === "memory") config.isMemoryAsked = true
+  noteAsked(config, part)
   const result = await runStep(machine, "sync")
   io.out(`${PART_NAMES[part]}: on for this machine.`)
   if (!shown)
@@ -138,7 +149,16 @@ async function showNew(
       ? "This goes to your bag:"
       : "Nothing of it is here that your bag does not have."
   )
-  for (const path of [...paths].sort()) io.out(`  ${clean(path)}`)
+  // The file of a plugin has another name than the plugin.
+  const names = new Map(
+    [...scans.values()].flatMap(({ scan }) =>
+      part === "plugins"
+        ? [...scan.found.values()].map(({ path, key = path }) => [path, key])
+        : []
+    ) as [string, string][]
+  )
+  for (const path of [...paths].sort())
+    io.out(`  ${clean(names.get(path) ?? path)}`)
   printNotes(io, held)
   return [...scans.keys()]
 }

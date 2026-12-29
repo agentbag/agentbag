@@ -23,6 +23,7 @@ import { ItemFacts, originOf } from "./contents"
 import { FileActions, ItemActions } from "./editor/item-actions"
 import { FileTree } from "./file-tree"
 import { CodeSkeleton, LoadProblem, useLastShown } from "./parts"
+import { PluginPanel } from "./plugin-panel"
 import { firstFile, readFileAhead } from "./read-ahead"
 import { extensionOf, sizeText, typeText } from "./text"
 import { useBagChange } from "./use-bag-change"
@@ -130,7 +131,8 @@ function ItemView({
           </div>
         )}
         {file && (
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            {item.plugin && <PluginPanel item={item} screen={screen} />}
             <FileView
               key={file.path}
               file={file}

@@ -2,6 +2,7 @@ import { type Agent, BAG_PARTS, type BagPart } from "@agentbag/contract"
 import { isInstalled } from "../home.ts"
 import type { Ledger } from "../state.ts"
 import { applyTo } from "./apply.ts"
+import { pluginSources } from "./plugins.ts"
 import type {
   Adapter,
   Applied,
@@ -26,10 +27,12 @@ export function adapterOf(
 ): Adapter {
   const root = place.home.agents[agent]
   const sources = async () =>
-    (await allSources()).filter(({ id }) => {
-      const part = partOf(id)
-      return !part || !place.partsOff.includes(part)
-    })
+    [...(await allSources()), ...pluginSources(place, agent)].filter(
+      ({ id }) => {
+        const part = partOf(id)
+        return !part || !place.partsOff.includes(part)
+      }
+    )
   return {
     agent,
     detect: () => isInstalled(place.home, agent),

@@ -13,6 +13,8 @@ import { createRouter, errors, json, limitAddress, smallBody } from "../router"
 const startRoute = createRoute({
   method: "post",
   path: "/device/code",
+  operationId: "startDeviceSignIn",
+  summary: "Start signing a machine in",
   security: [],
   middleware: [limitAddress("device-code", 10, 10 * 60), smallBody] as const,
   request: { body: { ...json(DeviceCodeRequest), required: true } },
@@ -25,6 +27,8 @@ const startRoute = createRoute({
 const tokenRoute = createRoute({
   method: "post",
   path: "/device/token",
+  operationId: "pollDeviceSignIn",
+  summary: "Ask whether the sign-in was approved, and get the token once",
   security: [],
   middleware: [limitAddress("device-token", 60, 60), smallBody] as const,
   request: { body: { ...json(DeviceTokenRequest), required: true } },

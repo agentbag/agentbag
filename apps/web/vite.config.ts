@@ -19,11 +19,18 @@ const billing = existsSync(
     ]
   : []
 
+// Nor the public site, which answers agents before the framework does. Its path
+// starts in `src`.
+const publicSite = "server/agent-web/server.ts"
+const entry = existsSync(join(import.meta.dirname, "src", publicSite))
+  ? { server: { entry: publicSite } }
+  : {}
+
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
     tailwindcss(),
-    tanstackStart(),
+    tanstackStart(entry),
     nitro({
       plugins: [
         "./src/server/nitro/check-settings.ts",

@@ -279,15 +279,18 @@ test("the owner chooses what a machine syncs, and the machine is told", async ()
   const choose = (part: BagPart, on: boolean) =>
     machines.choosePart(id, laptop.machineId, { part, on })
 
-  // Memory waits for a yes. Everything else is on.
+  // Memory and plugins wait for a yes. Everything else is on.
+  expect(await laptop.partsOff()).toEqual(["memory", "plugins"])
+  expect(await choose("plugins", true)).toBe(true)
   expect(await laptop.partsOff()).toEqual(["memory"])
+  expect(await choose("plugins", false)).toBe(true)
   expect(await choose("skills", false)).toBe(true)
   expect(await choose("skills", false)).toBe(true)
   expect(await choose("memory", true)).toBe(true)
-  expect(await laptop.partsOff()).toEqual(["skills"])
-  expect(await desk.partsOff()).toEqual(["memory"])
+  expect(await laptop.partsOff()).toEqual(["plugins", "skills"])
+  expect(await desk.partsOff()).toEqual(["memory", "plugins"])
   await laptop.patch({ agents: ["claude"] })
-  expect(await laptop.partsOff()).toEqual(["skills"])
+  expect(await laptop.partsOff()).toEqual(["plugins", "skills"])
 
   // The same from the machine itself, with what it did.
   const partReports = [
@@ -296,9 +299,15 @@ test("the owner chooses what a machine syncs, and the machine is told", async ()
   ]
   const partChoice = { part: "skills", on: true }
   const answer = await laptop.patch({ partChoice, partReports })
-  expect(UpdateMachineResponse.parse(await answer.json()).partsOff).toEqual([])
+  expect(UpdateMachineResponse.parse(await answer.json()).partsOff).toEqual([
+    "plugins",
+  ])
   expect(await machines.list(id)).toContainEqual(
-    expect.objectContaining({ id: laptop.machineId, partsOff: [], partReports })
+    expect.objectContaining({
+      id: laptop.machineId,
+      partsOff: ["plugins"],
+      partReports,
+    })
   )
   const unknown = { partChoice: { part: "later", on: true } }
   expect((await laptop.patch(unknown)).status).toBe(400)
@@ -318,7 +327,7 @@ test("nobody chooses what another account's machine syncs", async () => {
   expect(
     (await call("PATCH", "/machine", { body: { partChoice } })).status
   ).toBe(401)
-  expect(await laptop.partsOff()).toEqual(["memory"])
+  expect(await laptop.partsOff()).toEqual(["memory", "plugins"])
 })
 
 test("a tool from before the parts syncs as before", async () => {
@@ -328,6 +337,6 @@ test("a tool from before the parts syncs as before", async () => {
   const agentReports = [{ agent: "claude", state: "synced" }]
   expect((await patch({ agents: ["claude"], agentReports })).status).toBe(200)
   expect(await machines.list(id)).toMatchObject([
-    { partsOff: ["memory", "hooks"], partReports: null },
+    { partsOff: ["memory", "plugins", "hooks"], partReports: null },
   ])
 })

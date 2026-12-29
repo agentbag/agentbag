@@ -5,7 +5,11 @@ import {
   HookDef,
   type Manifest,
   McpServer,
+  type Plugin,
   parseBagPath,
+  pluginId,
+  readPlugin,
+  sourceAddress,
   stripMcpSecrets,
 } from "@agentbag/contract"
 import { HOOK_MOMENTS, HOOK_SCRIPTS } from "@/lib/bag-items"
@@ -34,6 +38,11 @@ export type Item = {
   facts: string[]
   /** Variables that the user sets on each machine. */
   needs: string[]
+  /** What a plugin's file says. */
+  plugin?: Pick<
+    Plugin,
+    "name" | "marketplace" | "source" | "agents" | "enabled"
+  >
   /** The pack it comes from. */
   pack: string | null
   /** What the bag did to the pack's item. */
@@ -49,6 +58,7 @@ export const GROUPS = [
   "mcp",
   "hooks",
   "memory",
+  "plugins",
   "other",
 ] as const
 /** `items` may leave some out: `total` counts all of them. */
@@ -112,7 +122,7 @@ function at<T>(files: Record<string, T>, path: string) {
 export function describesItem(path: string) {
   const parsed = parseBagPath(path)
   if (parsed?.kind === "skill") return parsed.rest === "SKILL.md"
-  return parsed?.kind === "mcp" || parsed?.kind === "hook"
+  return ["mcp", "hook", "plugin"].includes(parsed?.kind ?? "")
 }
 
 /** `texts` holds the start of the files that `describesItem` names, by hash. */
@@ -254,6 +264,8 @@ function placeOf({ path, pack }: Omit<ItemFile, "name">): Place {
         name: rest,
         blank: { title },
       }
+    case "plugin":
+      return { kind: "plugins", id: path, name: file, blank: { title } }
     case "mcp":
       return { kind: "mcp", id: path, name: file, blank: { title } }
     case "hook":
@@ -291,6 +303,7 @@ function placeOf({ path, pack }: Omit<ItemFile, "name">): Place {
 
 function aboutItem(kind: Group["kind"], text: string): Partial<Item> {
   if (kind === "skills") return { description: skillDescription(text) }
+  if (kind === "plugins") return aboutPlugin(text)
   const json = parseJson(text)
   if (kind === "mcp") {
     const parsed = McpServer.safeParse(json)
@@ -313,6 +326,24 @@ function aboutItem(kind: Group["kind"], text: string): Partial<Item> {
       agents ? agents.map(agentName).join(", ") : "Every agent",
     ],
     code: command,
+  }
+}
+
+function aboutPlugin(text: string): Partial<Item> {
+  const plugin = readPlugin(text)
+  if (!plugin) return { description: "This file cannot be read." }
+  const { name, marketplace, source, agents, enabled } = plugin
+  return {
+    title: pluginId(plugin),
+    code: sourceAddress(source),
+    facts: [enabled ? "On" : "Off", agents.map(agentName).join(", ")],
+    plugin: {
+      name,
+      ...(marketplace === undefined ? {} : { marketplace }),
+      source,
+      agents,
+      enabled,
+    },
   }
 }
 

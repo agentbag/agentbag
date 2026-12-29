@@ -1,3 +1,4 @@
+import type { PaidPlan } from "@agentbag/contract"
 import {
   boolean,
   index,
@@ -20,13 +21,17 @@ export const membership = pgTable(
     whopMembershipId: text("whop_membership_id").notNull().unique(),
     whopProductId: text("whop_product_id").notNull(),
     whopVariantId: text("whop_variant_id").notNull(),
+    /** The plan it gives. */
+    plan: text("plan").$type<PaidPlan>().notNull().default("pro"),
+    /** The plan it changes to when it renews, if another. */
+    nextPlan: text("next_plan").$type<PaidPlan>(),
     /** Whop's own word for it. */
     status: text("status").notNull(),
     periodEnd: moment("period_end"),
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
     /** Whop's time of the state in this row: an older one never replaces it. */
     stateAt: moment("state_at").notNull().defaultNow(),
-    /** When its end took the account from Pro to Free. Empty on Pro. */
+    /** When its end took the account back to Free. Empty on a paid plan. */
     proEndedAt: moment("pro_ended_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

@@ -432,7 +432,7 @@ describe("the choices that the restored server has of a machine", () => {
       const first = await b.ok(step)
       expect(await b.snapshot()).toEqual(before)
       expect(rowOf(server, 1)).toMatchObject({
-        partsOff: ["memory"],
+        partsOff: ["memory", "plugins"],
         agentsOff: [],
       })
       // A push without an edit has nothing to send, and does not look.
@@ -460,7 +460,7 @@ describe("the choices that the restored server has of a machine", () => {
     server.intercept = () => undefined
     await b.ok("sync")
     expect(await b.snapshot()).toEqual(before)
-    expect(rowOf(server, 1).partsOff).toEqual(["memory"])
+    expect(rowOf(server, 1).partsOff).toEqual(["memory", "plugins"])
   })
 
   test("the server goes back between the choice and the push", async () => {
@@ -473,7 +473,7 @@ describe("the choices that the restored server has of a machine", () => {
     await b.ok("sync")
     await b.ok("sync")
     expect(await b.snapshot()).toEqual(before)
-    expect(rowOf(server, 1).partsOff).toEqual(["memory"])
+    expect(rowOf(server, 1).partsOff).toEqual(["memory", "plugins"])
   })
 
   test.each([
@@ -500,7 +500,7 @@ describe("the choices that the restored server has of a machine", () => {
     restore()
     await b.ok("setup", "--yes")
     expect(await b.snapshot()).toEqual(before)
-    expect(rowOf(server, 1).partsOff).toEqual(["memory"])
+    expect(rowOf(server, 1).partsOff).toEqual(["memory", "plugins"])
     expect(server.text(BAG_NEW)).toBe(skill("new", "new"))
   })
 
@@ -535,7 +535,7 @@ describe("the choices that the restored server has of a machine", () => {
       await c.ok("sync")
       expect(await c.snapshot()).toEqual(before)
       expect(rowOf(server, 2)).toMatchObject({
-        partsOff: [],
+        partsOff: ["plugins"],
         agentsOff: ["codex"],
       })
       const memories = Object.keys(server.head().manifest).filter((path) =>

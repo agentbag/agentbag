@@ -2,6 +2,8 @@ import { McpServer } from "@agentbag/contract"
 import {
   type CatalogEntry,
   isNewer,
+  type RunKind,
+  targetsOfServer,
   usedBy,
   versionOf,
   withVersion,
@@ -11,6 +13,7 @@ import * as bags from "./bags"
 import * as bagView from "./bagView"
 import * as blobs from "./blobs"
 import * as mcpCatalog from "./mcpCatalog"
+import { picturePaths } from "./mcpPictures"
 
 /*
  * What the MCP servers screen reads: our copy of the registry, next to the
@@ -71,22 +74,39 @@ const usesOf = (entry: CatalogEntry, servers: BagServer[]) =>
     return use ? [{ path, server, ...use }] : []
   })
 
+type Search = {
+  bagId: string
+  query: string
+  offset: number
+  kind?: RunKind | undefined
+  /** Only what the bag has already, all of it at once. */
+  inBag?: boolean | undefined
+}
+
 /** One page of the catalogue for a search, without the entries themselves. */
 export async function search(
   accountId: string,
-  { bagId, query, offset }: { bagId: string; query: string; offset: number }
+  { bagId, query, offset, kind, inBag = false }: Search
 ) {
   if (!settings.mcpRegistryUrl) return { servers: [], next: null }
-  const [found, own] = await Promise.all([
-    mcpCatalog.search(query, offset),
-    serversOf(accountId, bagId),
-  ])
+  const own = await serversOf(accountId, bagId)
+  const targets = inBag
+    ? own.flatMap(({ server }) => targetsOfServer(server))
+    : undefined
+  const found = await mcpCatalog.search(query, offset, { kind, targets })
+  const servers = found.servers
+    .map((server) => ({
+      ...server,
+      isInBag: usesOf(server.entry, own).length > 0,
+    }))
+    .filter(({ isInBag }) => isInBag || !inBag)
+  const pictures = await picturePaths(servers)
   return {
     next: found.next,
-    servers: found.servers.map(({ entry, ...about }) => ({
+    servers: servers.map(({ entry, pictureUrl: _, ...about }) => ({
       ...about,
       ...mcpCatalog.kindsOf(entry),
-      isInBag: usesOf(entry, own).length > 0,
+      picture: pictures.get(about.name) ?? null,
     })),
   }
 }
@@ -104,9 +124,11 @@ export async function detail(
     serversOf(accountId, bagId),
   ])
   if (!found) return null
-  const { entry } = found
+  const { entry, pictureUrl: _, ...about } = found
   return {
-    ...found,
+    ...about,
+    entry,
+    picture: (await picturePaths([found])).get(name) ?? null,
     inBag: usesOf(entry, own).map(({ path, server, index, version }) => {
       const newest = versionOf(entry, index)
       const canUpdate =

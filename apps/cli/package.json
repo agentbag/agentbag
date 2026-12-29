@@ -1,6 +1,6 @@
 {
   "name": "agentbag",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "MIT",
   "description": "Keeps your coding agents' setup (skills, MCP servers, hooks, instructions) in one account and puts it on every machine",
   "keywords": [

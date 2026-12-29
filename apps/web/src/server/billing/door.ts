@@ -1,7 +1,7 @@
 import type { PgBoss } from "pg-boss"
 
 /** This server takes no payments, so there are none to stop. */
-export type Stopped = "renewal" | "pro" | null
+export type Stopped = "renewal" | "plan" | null
 
 export async function stopPayments(
   _accountId: string

@@ -99,6 +99,15 @@ export async function applyTo(
   for (const path of Object.keys(ledger.pushed[source.id] ?? {}))
     paths.add(path)
 
+  // The user's own entry next to the bag's, for an agent that the bag's is not
+  // for. Without the bag's it would look new, and bring back what was deleted.
+  for (const path of scan.passedOver ?? []) {
+    if (!ledger.files[path] || files.entries.has(path)) continue
+    if (files.unknown.has(path) || record.items[path]) continue
+    const names = ledger.local[source.id] ?? []
+    if (!names.includes(path)) ledger.local[source.id] = [...names, path]
+  }
+
   for (const path of paths) {
     if (files.unknown.has(path)) continue
     const entry = files.entries.get(path)
@@ -146,7 +155,9 @@ export async function applyTo(
     const next = entry && bytes && takes ? { entry, bytes } : null
     if (!next) {
       if (!current) {
-        delete record.items[path]
+        // It may still be in there, and is ours to take out later.
+        if (item && scan.unread) applied.behind.push(path)
+        else delete record.items[path]
         continue
       }
       // Never sent and never received: it is only the user's.
@@ -189,11 +200,11 @@ export async function applyTo(
       delete record.items[path]
       applied.removed.push(path)
     } else {
-      const { hash, key, read, note } = outcome
+      const { hash, key, read, note, wasThere } = outcome
       record.items[path] = {
         hash,
         entry: next.entry,
-        created: item ? item.created : current === undefined,
+        created: item ? item.created : current === undefined && !wasThere,
         ...(key === undefined ? {} : { key }),
         ...(read === undefined ? {} : { read }),
       }

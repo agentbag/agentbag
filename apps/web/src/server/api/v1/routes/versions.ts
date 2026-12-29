@@ -26,6 +26,8 @@ const LARGEST_PUSH = 8 * 1024 * 1024
 const listRoute = createRoute({
   method: "get",
   path: "/bags/{id}/versions",
+  operationId: "listVersions",
+  summary: "The history of a bag, newest first",
   middleware: [bearer] as const,
   request: { params: BagParams, query: ListVersionsRequest },
   responses: {
@@ -37,6 +39,8 @@ const listRoute = createRoute({
 const pushRoute = createRoute({
   method: "post",
   path: "/bags/{id}/versions",
+  operationId: "pushVersion",
+  summary: "Change files of a bag, as a new version",
   middleware: [bearer, largestBody(LARGEST_PUSH)] as const,
   request: {
     params: BagParams,
@@ -51,6 +55,8 @@ const pushRoute = createRoute({
 const restoreRoute = createRoute({
   method: "post",
   path: "/bags/{id}/versions/{seq}/restore",
+  operationId: "restoreVersion",
+  summary: "Go back to an earlier version, for one file or all",
   middleware: [bearer, smallBody] as const,
   request: {
     params: VersionParams,

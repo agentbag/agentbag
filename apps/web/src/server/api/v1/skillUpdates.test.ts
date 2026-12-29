@@ -98,6 +98,18 @@ async function pushByAgent(tool: Tool, text: string, baseSeq: number) {
   })
 }
 
+test("a tool is told Pro for Max, with the limits of Max", async () => {
+  const { account, tool } = await newTool()
+  await goPro(account.id, "active", "max")
+  // The tools on npm switch skill updates off for a plan they do not know.
+  expect(await me(tool.token)).toMatchObject({
+    plan: "pro",
+    limits: { maxAccountBytes: null, bags: null, machines: null },
+  })
+  const answer = await set(tool.token, { enabled: true })
+  expect(answer.status).toBe(200)
+})
+
 test("the setting is off until an account on Pro turns it on", async () => {
   const { account, tool } = await newTool()
   expect((await me(tool.token)).skillUpdates).toEqual(DEFAULT)

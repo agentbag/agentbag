@@ -16,7 +16,7 @@ import {
   BILLING_KEY,
   readBillingAhead,
   readBillingFirst,
-  useIsPaying,
+  usePaidPlan,
 } from "@/components/billing/door"
 import { ButtonLink } from "@/components/button-link"
 import { formProps, ProgressButton, useAppForm } from "@/components/form"
@@ -62,7 +62,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
   const [step, setStep] = useState<Step | null>(null)
 
   const ask = async () => {
-    // Before the window opens, which would grow by the sentence about Pro.
+    // Before the window opens, which would grow by the sentence about the plan.
     await readBillingFirst(queryClient)
     setStep("ask")
   }
@@ -160,7 +160,7 @@ function Unsure({ onCheck }: { onCheck: () => Promise<void> }) {
         <DialogDescription>
           Check again in a moment.
           {!selfHosted &&
-            " If you are on Pro, it may be cancelled already: Billing shows that."}
+            " A plan you pay for may be cancelled already: Billing shows that."}
         </DialogDescription>
       </DialogHeader>
       <ProgressButton
@@ -185,9 +185,9 @@ function PaymentsStopped({ kept: { status, stopped } }: { kept: Kept }) {
         <DialogTitle>Your account was not deleted</DialogTitle>
         <DialogDescription>
           {REFUSED[status]}{" "}
-          {stopped === "pro"
-            ? "Whop has stopped your payments already, and Pro has ended."
-            : "Whop has stopped your payments already, so Pro ends with the paid time. To keep it, press Resume on Billing."}
+          {stopped === "plan"
+            ? "Whop has stopped your payments already, and your plan has ended."
+            : "Whop has stopped your payments already, so your plan ends with the paid time. To keep it, press Resume on Billing."}
         </DialogDescription>
       </DialogHeader>
       <ButtonLink to={BILLING_PATH}>Go to Billing</ButtonLink>
@@ -202,7 +202,7 @@ function Ask({
   email: string
   onConfirmed: (typed: string) => Promise<void>
 }) {
-  const isPro = useIsPaying()
+  const paidPlan = usePaidPlan()
   const isTheirs = (typed: string) =>
     typed.trim().toLowerCase() === email.toLowerCase()
   const form = useAppForm({
@@ -222,8 +222,8 @@ function Ask({
         <DialogDescription>
           This deletes your account, all its bags with their history, its
           machines and its public page. Nobody can bring them back.
-          {isPro &&
-            " Pro is cancelled first, and the paid time that is left is lost."}
+          {paidPlan &&
+            ` ${paidPlan} is cancelled first, and the paid time that is left is lost.`}
         </DialogDescription>
       </DialogHeader>
       <p className="text-sm">

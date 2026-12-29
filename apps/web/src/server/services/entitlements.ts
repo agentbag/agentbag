@@ -2,6 +2,7 @@ import {
   DEFAULT_LIMITS,
   type Limits,
   PLAN_LIMITS,
+  PLANS,
   type Plan,
 } from "@agentbag/contract"
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm"
@@ -16,6 +17,13 @@ export function isProStatus(status: string) {
   return PRO_STATUSES.includes(status)
 }
 
+/** The highest of these plans. */
+export function highest(plans: Plan[]): Plan {
+  const highestFirst = [...PLANS].reverse()
+  return highestFirst.find((plan) => plans.includes(plan)) ?? "free"
+}
+
+/** The highest plan that the account has a membership for. */
 export async function planFor(
   accountId: string,
   database: Database = db
@@ -23,7 +31,7 @@ export async function planFor(
   // There are no plans on somebody's own server: everybody has all of it.
   if (settings.selfHosted) return "pro"
   const rows = await database
-    .select({ id: membership.id })
+    .selectDistinct({ plan: membership.plan })
     .from(membership)
     .where(
       and(
@@ -31,8 +39,7 @@ export async function planFor(
         inArray(membership.status, PRO_STATUSES)
       )
     )
-    .limit(1)
-  return rows.length > 0 ? "pro" : "free"
+  return highest(rows.map(({ plan }) => plan))
 }
 
 export type AccountLimits = Limits & {

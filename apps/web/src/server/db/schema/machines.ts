@@ -36,11 +36,11 @@ export const machine = pgTable(
     agentsOff: text("agents_off").array().notNull().default(sql`'{}'::text[]`),
     /** As the tool last sent it, `null` for a tool from before the choice. */
     agentReports: jsonb("agent_reports").$type<AgentReport[]>(),
-    /** The parts of the bag that are off here. Memory is, until a yes. */
+    /** The parts that are off here. Memory and plugins are, until a yes. */
     partsOff: text("parts_off")
       .array()
       .notNull()
-      .default(sql`'{memory}'::text[]`),
+      .default(sql`'{memory,plugins}'::text[]`),
     /** As the tool last sent it, `null` for a tool from before the parts. */
     partReports: jsonb("part_reports").$type<PartReport[]>(),
     cliVersion: text("cli_version").notNull(),

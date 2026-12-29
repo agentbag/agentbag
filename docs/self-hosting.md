@@ -106,9 +106,12 @@ Nothing is ever sent to agentbag.dev or to us: no usage numbers, no licence chec
 | Address | When | What it sends | To switch it off |
 |---|---|---|---|
 | `registry.modelcontextprotocol.io`, the official MCP Registry | At the first start and once a day, for the MCP servers screen | The request for the list, nothing about you | `MCP_REGISTRY_URL=` (nothing after the `=`). The screen goes too; servers can still be added by hand |
+| `github.com`, `avatars.githubusercontent.com` and the web addresses that makers of MCP servers gave to the registry for their picture | When somebody sees a server of the catalogue for the first time, for the small picture beside its name. Again when somebody sees it after a month, or after an hour to three days if there was none. Your server reads it and keeps it, so no browser is sent there | The request for the picture, nothing about you or who looks. | `MCP_PICTURES=off`. Each server then shows a letter. Without the registry there are no pictures either |
 | `codeload.github.com` | At each `docker compose up`, for the skill catalogue, and when somebody adds a skill by its GitHub address | The name of the public repository | `SKILLS_FROM_GITHUB=off`. The skills that are there stay |
 | Your mail server | When a mail is sent | The mail | Leave `SMTP_HOST` out |
 | `challenges.cloudflare.com` | At sign-up, only with Turnstile keys. The browser loads a script from there too | The answer to the check | Leave the keys out |
+
+With `BOT_SIGNING_KEY` set, the requests to the MCP Registry, to GitHub and for pictures also carry your server's address and a signature, so that those sites can check who asks. Without it they carry neither.
 
 Building the image also downloads Node, PostgreSQL and the npm packages, as any build does.
 

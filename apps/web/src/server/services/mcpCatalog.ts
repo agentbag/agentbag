@@ -1,4 +1,15 @@
-import { and, desc, eq, inArray, lt, ne, type SQL, sql } from "drizzle-orm"
+import {
+  and,
+  arrayContains,
+  arrayOverlaps,
+  desc,
+  eq,
+  inArray,
+  lt,
+  ne,
+  type SQL,
+  sql,
+} from "drizzle-orm"
 import { z } from "zod"
 import {
   CatalogEntry,
@@ -7,12 +18,16 @@ import {
   RUN_KINDS,
   type RunKind,
   runOptions,
+  targetsOf,
   titleOf,
 } from "@/lib/mcp-catalog"
+import { signedHeaders } from "../bot-auth"
 import { type Database, db } from "../db"
+import { QueryError } from "../db/query-errors"
 import { mcpCatalog, mcpCatalogCopy } from "../db/schema"
 import { readBody } from "../read-body"
 import { settings } from "../settings"
+import { cleanPictures, pictureUrlOf } from "./mcpPictures"
 
 /*
  * Our copy of the MCP Registry (https://modelcontextprotocol.io/registry). A job
@@ -43,6 +58,7 @@ const ListedServer = z.object({
     version: z.string().max(255),
     repository: z.object({ url: z.string() }).optional().catch(undefined),
     websiteUrl: z.string().optional().catch(undefined),
+    icons: z.array(z.unknown()).optional().catch(undefined),
     packages: z.array(z.unknown()).nullish(),
     remotes: z.array(z.unknown()).nullish(),
   }),
@@ -92,6 +108,8 @@ function readEntry(
     repositoryUrl: webAddress(server.repository?.url),
     websiteUrl: webAddress(server.websiteUrl),
     entry,
+    targets: targetsOf(entry),
+    pictureUrl: pictureUrlOf(name, server.icons),
     updatedAt,
     copiedAt,
   }
@@ -109,7 +127,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function fetchPage(address: URL) {
   const answer = await fetch(address, {
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", ...signedHeaders(address) },
     redirect: "error",
     signal: AbortSignal.timeout(PAGE_TIMEOUT),
   })
@@ -163,11 +181,24 @@ async function store(servers: unknown[], copiedAt: Date) {
   if (removed.length > 0) {
     await db.delete(mcpCatalog).where(inArray(mcpCatalog.name, removed))
   }
-  if (rows.size > 0) {
-    const given = (column: string) => sql.raw(`excluded."${column}"`)
+  return write([...rows.values()])
+}
+
+/** Whether PostgreSQL refused what was in the rows, and not the work itself. */
+const isRefused = (error: unknown) =>
+  error instanceof QueryError && /^(?:22|23|54)/.test(error.code)
+
+/**
+ * Writes the rows and answers how many it wrote. Strangers make the entries, so
+ * one that the database refuses is left out and does not stop the others.
+ */
+async function write(rows: Row[]): Promise<number> {
+  if (rows.length === 0) return 0
+  const given = (column: string) => sql.raw(`excluded."${column}"`)
+  try {
     await db
       .insert(mcpCatalog)
-      .values([...rows.values()])
+      .values(rows)
       .onConflictDoUpdate({
         target: mcpCatalog.name,
         set: {
@@ -179,24 +210,42 @@ async function store(servers: unknown[], copiedAt: Date) {
           repositoryUrl: given("repository_url"),
           websiteUrl: given("website_url"),
           entry: given("entry"),
+          targets: given("targets"),
+          pictureUrl: given("picture_url"),
           updatedAt: given("updated_at"),
           copiedAt: given("copied_at"),
         },
       })
+    return rows.length
+  } catch (error) {
+    if (!isRefused(error)) throw error
+    const [only] = rows
+    if (only && rows.length === 1) {
+      const { code } = error as QueryError
+      console.error(`Left out the MCP server ${only.name}: ${code}`)
+      return 0
+    }
   }
-  return rows.size
+  const half = Math.ceil(rows.length / 2)
+  return (await write(rows.slice(0, half))) + (await write(rows.slice(half)))
 }
 
-/** Whether the registry in use was never read to its end. */
-export async function isCatalogMissing() {
+/**
+ * Whether the whole list of the registry in use has to be read: it never was, it
+ * was long ago, or a migration that needs more of it says so.
+ */
+export async function needsWholeCopy() {
   const registry = settings.mcpRegistryUrl
   if (!registry) return false
   const [copy] = await db
-    .select({ upTo: mcpCatalogCopy.upTo })
+    .select({ wholeAt: mcpCatalogCopy.wholeAt })
     .from(mcpCatalogCopy)
     .where(eq(mcpCatalogCopy.registryUrl, registry))
-  return !copy
+  return !copy || isOld(copy.wholeAt, new Date())
 }
+
+const isOld = (wholeAt: Date, now: Date) =>
+  now.getTime() - wholeAt.getTime() > WHOLE_AFTER
 
 /**
  * Brings the copy up to date: with what the registry changed since the last
@@ -211,8 +260,7 @@ export async function copyCatalog({ wait = 2_000 } = {}) {
     .select()
     .from(mcpCatalogCopy)
     .where(eq(mcpCatalogCopy.registryUrl, registry))
-  const isWhole =
-    !copy || startedAt.getTime() - copy.wholeAt.getTime() > WHOLE_AFTER
+  const isWhole = !copy || isOld(copy.wholeAt, startedAt)
   // An hour more, in case its clock and ours differ.
   const since = isWhole ? null : new Date(copy.upTo.getTime() - HOUR)
 
@@ -243,6 +291,7 @@ export async function copyCatalog({ wait = 2_000 } = {}) {
         set: { upTo: startedAt, wholeAt },
       })
   })
+  await cleanPictures()
   return { stored, isWhole }
 }
 
@@ -258,6 +307,8 @@ export async function keepNewest(tx: Pick<Database, "delete">, most: number) {
 // What the screen reads
 
 export const CATALOG_PAGE = 30
+/** Of the servers that may be those of a bag. Many share one large host. */
+const MOST_CANDIDATES = 2_000
 /** Nobody reads further, and each page costs more than the one before. */
 const LAST_OFFSET = 600
 
@@ -294,8 +345,19 @@ function wordsOf(query: string) {
   return (telling.length > 0 ? telling : words).slice(0, 8)
 }
 
+type Filter = {
+  kind?: RunKind | undefined
+  /** All that have one of these come at once: `usedBy` has the last word. */
+  targets?: string[] | undefined
+}
+
 /** One page of the servers that hold every word, or start with it. */
-export async function search(query: string, offset: number) {
+export async function search(
+  query: string,
+  offset: number,
+  { kind, targets }: Filter = {}
+) {
+  if (targets?.length === 0) return { servers: [], next: null }
   const words = wordsOf(query)
   const isKnown = sql`${mcpCatalog.name} in ${WELL_KNOWN}`
   const place = sql`array_position(${sql.param(WELL_KNOWN)}::text[], ${mcpCatalog.name})`
@@ -321,12 +383,20 @@ export async function search(query: string, offset: number) {
       publisher: mcpCatalog.publisher,
       repositoryUrl: mcpCatalog.repositoryUrl,
       entry: mcpCatalog.entry,
+      pictureUrl: mcpCatalog.pictureUrl,
     })
     .from(mcpCatalog)
-    .where(and(where))
+    .where(
+      and(
+        where,
+        kind && arrayContains(mcpCatalog.kinds, [kind]),
+        targets && arrayOverlaps(mcpCatalog.targets, targets)
+      )
+    )
     .orderBy(...order, desc(mcpCatalog.updatedAt), mcpCatalog.name)
-    .limit(CATALOG_PAGE + 1)
+    .limit(targets ? MOST_CANDIDATES : CATALOG_PAGE + 1)
     .offset(offset)
+  if (targets) return { servers: found, next: null }
   const servers = found.slice(0, CATALOG_PAGE)
   const next = offset + CATALOG_PAGE
   return {
@@ -360,6 +430,7 @@ export async function find(name: string) {
       repositoryUrl: mcpCatalog.repositoryUrl,
       websiteUrl: mcpCatalog.websiteUrl,
       entry: mcpCatalog.entry,
+      pictureUrl: mcpCatalog.pictureUrl,
       updatedAt: mcpCatalog.updatedAt,
     })
     .from(mcpCatalog)
@@ -367,15 +438,20 @@ export async function find(name: string) {
   return row ?? null
 }
 
-/** When the copy was last made, and whether there is one. */
+/** When the copy was last made, and whether there is one and it is whole. */
 export async function catalogState() {
   const [copy] = await db
-    .select({ upTo: mcpCatalogCopy.upTo })
+    .select({ upTo: mcpCatalogCopy.upTo, wholeAt: mcpCatalogCopy.wholeAt })
     .from(mcpCatalogCopy)
     .limit(1)
   const [any] = await db
     .select({ name: mcpCatalog.name })
     .from(mcpCatalog)
     .limit(1)
-  return { upTo: copy?.upTo ?? null, isEmpty: !any }
+  return {
+    upTo: copy?.upTo ?? null,
+    isEmpty: !any,
+    /** A migration that adds a column puts this moment back to the start. */
+    isUpdating: copy?.wholeAt.getTime() === 0,
+  }
 }

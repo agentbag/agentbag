@@ -64,6 +64,7 @@ async function keepFrom(accountId: string) {
   const end = await proEnd(accountId)
   if (end && end > daysAgo(DAYS_TO_RETURN)) return aYear
   const { maxAccountBytes } = await limitsFor(accountId)
+  if (maxAccountBytes === null) return aYear
   if ((await storedBytes(accountId, db)) > maxAccountBytes * ROOMY) {
     return historyStart(accountId)
   }

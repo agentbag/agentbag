@@ -1,4 +1,9 @@
-import { HookDefInput, McpServer, parseBagPath } from "@agentbag/contract"
+import {
+  HookDefInput,
+  McpServer,
+  PluginInput,
+  parseBagPath,
+} from "@agentbag/contract"
 import { useQuery } from "@tanstack/react-query"
 import { type ShouldBlockFn, useBlocker } from "@tanstack/react-router"
 import {
@@ -17,6 +22,7 @@ import type { ItemFile } from "@/server/services/bagContents"
 import type { BagScreen } from "@/server/services/bagView"
 import { CodeSkeleton, LoadProblem, useLastShown } from "../parts"
 import { HookForm } from "./hook-form"
+import { PluginForm } from "./plugin-form"
 import { type EditorProps, type Opened, parseJson } from "./save"
 import { ServerForm } from "./server-form"
 import {
@@ -32,6 +38,7 @@ export const ADDABLE = [
   "mcp",
   "hook",
   "script",
+  "plugin",
   "instructions",
   "file",
 ] as const
@@ -47,6 +54,10 @@ const TITLES: Record<Addable, { title: string; description: string }> = {
   script: {
     title: "New hook script",
     description: "A file that your hooks can run.",
+  },
+  plugin: {
+    title: "New plugin",
+    description: "A program that your agents download.",
   },
   instructions: {
     title: "New instructions",
@@ -198,6 +209,8 @@ function Form({ subject, ...props }: EditorProps & { subject: Subject }) {
       return <ServerForm {...props} />
     case "hook":
       return <HookForm {...props} />
+    case "plugin":
+      return <PluginForm {...props} />
     case "instructions":
       return <InstructionsForm {...props} />
     case "script":
@@ -229,7 +242,7 @@ function EditFile({ file, ...props }: EditorProps & { file: ItemFile }) {
   return <FormFor opened={opened} {...props} />
 }
 
-/** A server and a hook have a form, unless it could not show all of them. */
+/** Servers, hooks and plugins have a form, unless it could not show all of one. */
 function FormFor({ opened, ...props }: EditorProps & { opened: Opened }) {
   const { path, base, text } = opened
   const kind = parseBagPath(path)?.kind
@@ -243,6 +256,10 @@ function FormFor({ opened, ...props }: EditorProps & { opened: Opened }) {
   if (kind === "hook") {
     const hook = HookDefInput.safeParse(parseJson(text)).data
     if (hook) return <HookForm opened={{ path, base, hook }} {...props} />
+  }
+  if (kind === "plugin") {
+    const plugin = PluginInput.safeParse(parseJson(text)).data
+    if (plugin) return <PluginForm opened={{ path, base, plugin }} {...props} />
   }
   return <TextForm opened={opened} {...props} />
 }

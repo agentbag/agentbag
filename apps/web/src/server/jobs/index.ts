@@ -1,6 +1,6 @@
 import { PgBoss } from "pg-boss"
 import { startBillingJobs } from "../billing/door"
-import { copyCatalog, isCatalogMissing } from "../services/mcpCatalog"
+import { copyCatalog, needsWholeCopy } from "../services/mcpCatalog"
 import { settings } from "../settings"
 import { removeOldHistory } from "./blobs"
 import { logFailure } from "./log-failure"
@@ -8,7 +8,7 @@ import { logFailure } from "./log-failure"
 const REMOVE_UNUSED_BLOBS = "remove-unused-blobs"
 const COPY_MCP_CATALOG = "copy-mcp-catalog"
 
-/** Once a day, and at the first start, when there is nothing to show yet. */
+/** Once a day, and at a start when the whole list is wanted. */
 async function copyMcpCatalog(boss: PgBoss) {
   const queue = COPY_MCP_CATALOG
   await boss.createQueue(queue, {
@@ -29,7 +29,7 @@ async function copyMcpCatalog(boss: PgBoss) {
       console.log(`Copied ${copied?.stored ?? 0} servers of the MCP Registry`)
     })
   )
-  if (await isCatalogMissing()) await boss.send(queue)
+  if (await needsWholeCopy()) await boss.send(queue)
 }
 
 /**

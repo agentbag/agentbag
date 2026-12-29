@@ -23,10 +23,12 @@ services:
       ACCOUNT_STORAGE_MB: ${ACCOUNT_STORAGE_MB:-}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+      BOT_SIGNING_KEY: ${BOT_SIGNING_KEY:-}
       DATABASE_URL: postgres://agentbag:${POSTGRES_PASSWORD:?}@postgres:5432/agentbag
       HOST: 0.0.0.0
       LATEST_CLIENT_VERSION: ${LATEST_CLIENT_VERSION:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      MCP_PICTURES: ${MCP_PICTURES:-}
       # Without a colon: set to nothing, it switches the MCP servers screen off.
       MCP_REGISTRY_URL: ${MCP_REGISTRY_URL-https://registry.modelcontextprotocol.io}
       NODE_ENV: production
@@ -85,6 +87,9 @@ services:
     restart: "no"
     command: ["node", "migrate/catalogue-publish.mjs"]
     environment:
+      # The first two sign its requests.
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+      BOT_SIGNING_KEY: ${BOT_SIGNING_KEY:-}
       DATABASE_URL: postgres://agentbag:${POSTGRES_PASSWORD:?}@postgres:5432/agentbag
       SKILLS_FROM_GITHUB: ${SKILLS_FROM_GITHUB:-}
     depends_on:

@@ -9,9 +9,20 @@ import {
 } from "@workspace/ui/components/dropdown-menu"
 import { PlusIcon, ScrollTextIcon, SearchIcon } from "lucide-react"
 import type { BagScreen } from "@/server/services/bagView"
-import { GROUPS } from "../contents"
+import { GROUPS } from "../groups"
 import type { Addable } from "./editor"
 import { missingInstructions } from "./text-forms"
+
+/** Where in the bag it will be. */
+const PART_OF = {
+  skill: "skills",
+  file: "skills",
+  mcp: "mcp",
+  hook: "hooks",
+  script: "hooks",
+  plugin: "plugins",
+  instructions: "instructions",
+} as const
 
 /** Every part of a bag that can be written on the website. */
 export function AddMenu({ screen }: { screen: BagScreen }) {
@@ -22,6 +33,7 @@ export function AddMenu({ screen }: { screen: BagScreen }) {
     ["mcp", "MCP server", GROUPS.mcp.icon],
     ["hook", "Hook", GROUPS.hooks.icon],
     ["script", "Hook script", ScrollTextIcon],
+    ["plugin", "Plugin", GROUPS.plugins.icon],
     ...(missingInstructions(screen).length > 0
       ? [
           ["instructions", "Instructions", GROUPS.instructions.icon] as [
@@ -54,7 +66,13 @@ export function AddMenu({ screen }: { screen: BagScreen }) {
               <Link
                 from="/bag"
                 to="."
-                search={(prev) => ({ bag: prev.bag, view: prev.view, add })}
+                search={(prev) => ({
+                  bag: prev.bag,
+                  view: prev.view,
+                  // Behind the form is the part that what is added goes to.
+                  section: prev.section && PART_OF[add],
+                  add,
+                })}
                 resetScroll={false}
                 preload={false}
               />

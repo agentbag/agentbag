@@ -247,6 +247,53 @@ describe("MCP servers", () => {
     expect(await a.read(CLAUDE_MCP)).toBe("{ not json")
     expect(await a.read(CODEX_MCP)).toBe("= not toml")
   })
+
+  test.each([
+    ["claude", CLAUDE_MCP],
+    ["codex", CODEX_MCP],
+    ["copilot", COPILOT_MCP],
+  ])(
+    "one deleted while the settings of %s cannot be read goes later",
+    async (agent, file) => {
+      const path = "mcp/docs.json"
+      const server = new FakeServer()
+      await server.edit({
+        [path]: JSON.stringify({
+          name: "docs",
+          transport: "http",
+          url: "https://docs.test/mcp",
+        }),
+      })
+      const a = await Machine.setUp(server, {}, [`.${agent}`])
+      const good = (await a.read(file)) ?? ""
+      expect(good).toContain("docs.test")
+      const inLedger = async () => {
+        const { sources } = await a.json(".agentbag/ledger.json")
+        return Object.keys(sources).filter(
+          (id) => id.startsWith("mcp:") && sources[id].items[path]
+        )
+      }
+      const before = await inLedger()
+      expect(before).toHaveLength(1)
+
+      await a.write(file, `${good}\n= {`)
+      await server.edit({ [path]: null })
+      const { seq } = server.head()
+      for (let i = 0; i < 2; i++) {
+        await a.ok("sync")
+        expect(await inLedger()).toEqual(before)
+      }
+      expect(await a.read(file)).toBe(`${good}\n= {`)
+
+      await a.write(file, good)
+      await a.ok("sync")
+      expect((await a.read(file)) ?? "").not.toContain("docs.test")
+      expect(await inLedger()).toEqual([])
+      await a.ok("sync")
+      expect(server.head().seq).toBe(seq)
+      expect(server.text(path)).toBeUndefined()
+    }
+  )
 })
 
 describe("hooks", () => {

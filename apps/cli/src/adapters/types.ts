@@ -17,6 +17,8 @@ export type Place = {
   isSetup: boolean
   /** Parts of the bag of which nothing is read or written. */
   partsOff: readonly string[]
+  /** All agents that are on, to find a plugin that several of them have. */
+  peers?: readonly Agent[]
 }
 
 /** One file of the bag as a place on this machine holds it. */
@@ -44,6 +46,8 @@ export type Scan = {
   found: Map<string, Found>
   /** Paths that this scan could not judge: neither there nor gone. */
   isUnclear: (path: string) => boolean
+  /** Paths of what is there and not in `found`, unclear or only the user's. */
+  passedOver?: string[]
   notes: Note[]
   /** A settings file that could not be read, so what it holds is not known. */
   unread?: { file: string; why: string }
@@ -66,6 +70,8 @@ export type Outcome =
       key?: string
       read?: string
       note?: string
+      /** The user had it already, so it is not ours to take away. */
+      wasThere?: true
     }
   /** It could not be written now. */
   | { kind: "refused"; why: string }

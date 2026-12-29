@@ -23,7 +23,7 @@ import {
   PackageIcon,
 } from "lucide-react"
 import { useRef, useState } from "react"
-import { GROUPS } from "@/components/bag/contents"
+import { GROUPS } from "@/components/bag/groups"
 import {
   CodeSkeleton,
   Facts,

@@ -12,6 +12,7 @@ import { BagHeader, BagHeaderSkeleton } from "@/components/bag/bag-header"
 import { Contents, ContentsSkeleton } from "@/components/bag/contents"
 import { ADDABLE, type Addable, Editor } from "@/components/bag/editor/editor"
 import { EmptyBag } from "@/components/bag/empty-bag"
+import { GROUPS } from "@/components/bag/groups"
 import { History } from "@/components/bag/history"
 import { ItemSheet } from "@/components/bag/item-sheet"
 import { LoadProblem } from "@/components/bag/parts"
@@ -22,12 +23,15 @@ import { PageHeader } from "@/components/shell/app-shell"
 import { bagScreenQuery } from "@/lib/bag-queries"
 import { pageHead } from "@/lib/page-title"
 import { readAhead } from "@/lib/queries"
+import type { Group } from "@/server/services/bagContents"
 import type { BagScreen } from "@/server/services/bagView"
 
 /** The page's address says what is open, so the back button closes it. */
 type Search = {
   bag?: string
   view?: "history"
+  /** The part of the bag that is shown. Without it, the start of each. */
+  section?: Group["kind"] | undefined
   item?: string
   version?: number
   /** What is being added, and the path of the file that is being edited. */
@@ -39,9 +43,22 @@ const isAddable = (value: unknown): value is Addable =>
   ADDABLE.some((each) => each === value)
 
 export const Route = createFileRoute("/_app/bag")({
-  validateSearch: ({ bag, view, item, version, add, edit }): Search => ({
+  validateSearch: ({
+    bag,
+    view,
+    section,
+    item,
+    version,
+    add,
+    edit,
+  }): Search => ({
     ...(typeof bag === "string" && { bag }),
     ...(view === "history" && { view }),
+    // Always named: what is left out here, the router passes on as it came.
+    section:
+      typeof section === "string" && Object.hasOwn(GROUPS, section)
+        ? (section as Group["kind"])
+        : undefined,
     ...(typeof item === "string" && { item }),
     ...(Number.isInteger(version) &&
       Number(version) > 0 && { version: Number(version) }),
@@ -124,7 +141,8 @@ function BagEditor({ screen }: { screen: BagScreen }) {
 }
 
 function FilledBag({ screen }: { screen: BagScreen }) {
-  const { view = "contents", item, version, add, edit } = Route.useSearch()
+  const search = Route.useSearch()
+  const { view = "contents", section, item, version, add, edit } = search
   const isEditing = add !== undefined || edit !== undefined
   const navigate = Route.useNavigate()
   const go = (change: Partial<Search>, replace: boolean) =>
@@ -183,7 +201,7 @@ function FilledBag({ screen }: { screen: BagScreen }) {
           value="contents"
           className="flex flex-col gap-6 data-ending-style:hidden"
         >
-          <Contents screen={screen} />
+          <Contents screen={screen} section={section} />
         </TabsContent>
         <TabsContent value="history" className="data-ending-style:hidden">
           <History screen={screen} />

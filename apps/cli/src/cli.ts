@@ -18,7 +18,8 @@ import { State } from "./state.ts"
 
 const HELP = `${PRODUCT_NAME}: your coding agents' setup on every machine
 
-  ${CLI_NAME} setup [--bag <name>] [--memory | --no-memory] [--yes]
+  ${CLI_NAME} setup [--bag <name>] [--memory | --no-memory]
+        [--plugins | --no-plugins] [--yes]
                        sign in, show what will sync, and start
   ${CLI_NAME} status       what is synced and what is not
   ${CLI_NAME} sync         send changes, then receive
@@ -27,7 +28,7 @@ const HELP = `${PRODUCT_NAME}: your coding agents' setup on every machine
                        which agents of this machine the bag goes into
   ${CLI_NAME} parts on <part> | off <part> | list
                        what of the bag this machine syncs: skills,
-                       instructions, mcp, hooks, memory
+                       instructions, mcp, hooks, memory, plugins
   ${CLI_NAME} pack add <name> | remove <name> | list
   ${CLI_NAME} undo         take back the last change of the bag
   ${CLI_NAME} skill-updates on | off | status | undo
@@ -44,6 +45,8 @@ type Options = {
   yes?: boolean | undefined
   memory?: boolean | undefined
   "no-memory"?: boolean | undefined
+  plugins?: boolean | undefined
+  "no-plugins"?: boolean | undefined
   server?: string | undefined
 }
 
@@ -57,7 +60,15 @@ const COMMANDS: Record<
   }
 > = {
   setup: {
-    options: ["bag", "yes", "memory", "no-memory", "server"],
+    options: [
+      "bag",
+      "yes",
+      "memory",
+      "no-memory",
+      "plugins",
+      "no-plugins",
+      "server",
+    ],
     run: (io, _, options) => setupCommand(io, options),
   },
   login: {
@@ -123,6 +134,8 @@ function parse(argv: string[]) {
         yes: { type: "boolean", short: "y" },
         memory: { type: "boolean" },
         "no-memory": { type: "boolean" },
+        plugins: { type: "boolean" },
+        "no-plugins": { type: "boolean" },
         server: { type: "string" },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },

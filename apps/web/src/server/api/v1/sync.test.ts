@@ -28,7 +28,9 @@ import * as versions from "../../services/versions"
 import {
   addMachine,
   countTo,
+  endPro,
   entryOf,
+  goPro,
   newAccount,
   newTool,
   sha256,
@@ -821,6 +823,37 @@ test("an account far over its room makes no version at all", async () => {
     expect((await attempt()).status).toBe(200)
   }
   expect(await versionsOf(tool.bagId)).toHaveLength(5)
+})
+
+test("Max has no limit on storage, and Pro has its own again after it", async () => {
+  const { account, tool } = await newTool()
+  await goPro(account.id, "active", "max")
+  await tool.push({ [SKILL]: "one", [NOTES]: "notes" }, 0)
+  await tool.push({ [SKILL]: "two" }, 1)
+  // More than twice what Pro holds, where even Pro makes no version.
+  await db
+    .update(blob)
+    .set({ size: 2_147_483_647 })
+    .where(eq(blob.accountId, account.id))
+  const more = 2.1 * PLAN_LIMITS.pro.maxAccountBytes
+  expect(await storedBytes(account.id, db)).toBeGreaterThan(more)
+  expect((await tool.push({ [SKILL]: "three" }, 2)).seq).toBe(3)
+  expect((await tool.restore(1)).seq).toBe(4)
+  // The limits of a file and of a bag stay.
+  const large = await tool.upload("x".repeat(524_289))
+  expect(large.status).toBe(413)
+
+  // Back on Pro nothing is deleted, and nothing is added.
+  await endPro(account.id)
+  await goPro(account.id)
+  expect((await errorOf(await tool.upload("more"))).code).toBe("storage_full")
+  const push = await tool.send(tool.changes({ [NOTES]: "one" }), 4)
+  expect((await errorOf(push)).code).toBe("storage_full")
+  // The answer leaves out the contents, because of the sizes set above.
+  expect(Object.keys(await tool.pull()).sort()).toEqual([SKILL, NOTES].sort())
+  expect(await storedBytes(account.id, db)).toBeGreaterThan(more)
+  // Deleting is the way out.
+  expect((await tool.push({ [NOTES]: null }, 4)).seq).toBe(5)
 })
 
 test("restoring what the head is already makes no version", async () => {

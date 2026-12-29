@@ -9,6 +9,7 @@ import { publish } from "../skills/publish"
 import {
   archiveOf,
   COMMIT,
+  holdCatalogue,
   MIT,
   OTHER_COMMIT,
   type TestEntry,
@@ -24,7 +25,15 @@ import * as versions from "./versions"
 
 const fetched = vi.spyOn(globalThis, "fetch")
 afterEach(() => void fetched.mockReset())
-afterAll(() => client.end())
+// Published as a whole, in a database that all test files share.
+let giveBack: () => Promise<void>
+beforeAll(async () => {
+  giveBack = await holdCatalogue(client)
+}, 120_000)
+afterAll(async () => {
+  await giveBack()
+  await client.end()
+})
 
 const answer = async (entries: TestEntry[], commit = COMMIT) =>
   fetched.mockImplementation(
@@ -37,7 +46,7 @@ const SOURCE = {
   commit: COMMIT,
   licence: "MIT" as const,
   folder: "skills",
-  skills: ["tidy", "ship"],
+  skills: { reviews: ["tidy"], testing: ["ship"] },
 }
 
 /** The catalogue at a commit, whose skills say `text`. */
@@ -140,8 +149,10 @@ test("a skill of the catalogue becomes the bag's own, with its origin", async ()
     state: "new",
     author: "Ada",
     licence: "MIT",
+    category: "reviews",
     scripts: 1,
   })
+  expect(await ada.entry("ship")).toMatchObject({ category: "testing" })
 
   expect(await ada.add("tidy")).toMatchObject({ seq: 1, created: true })
 
@@ -705,10 +716,10 @@ test("publishing keeps the ids, and drops what is no longer listed", async () =>
   expect(others.every(({ id }) => id !== tidy?.id)).toBe(true)
 
   await answer(files("New."), OTHER_COMMIT)
-  const newer = { ...from, commit: OTHER_COMMIT, skills: ["tidy"] }
+  const newer = { ...from, commit: OTHER_COMMIT, skills: { design: ["tidy"] } }
   await publish((await collect(newer)).skills, db)
   expect(await rowsOf(from.repository)).toMatchObject([
-    { id: tidy?.id, name: "tidy", commit: OTHER_COMMIT },
+    { id: tidy?.id, name: "tidy", commit: OTHER_COMMIT, category: "design" },
   ])
   expect(await stored()).toEqual([])
 })

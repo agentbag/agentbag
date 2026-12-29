@@ -36,6 +36,8 @@ import {
 const listRoute = createRoute({
   method: "get",
   path: "/bags",
+  operationId: "listBags",
+  summary: "List the account's bags",
   middleware: [bearer] as const,
   request: { query: ListBagsRequest },
   responses: {
@@ -47,6 +49,8 @@ const listRoute = createRoute({
 const createBagRoute = createRoute({
   method: "post",
   path: "/bags",
+  operationId: "createBag",
+  summary: "Make a new, empty bag",
   middleware: [bearer, smallBody] as const,
   request: { body: { ...json(CreateBagRequest), required: true } },
   responses: {
@@ -58,6 +62,10 @@ const createBagRoute = createRoute({
 const headRoute = createRoute({
   method: "get",
   path: "/bags/{id}/head",
+  operationId: "getBagHead",
+  summary: "The newest version of a bag, without its files",
+  description:
+    "Answers 304 while the files are those of the tag in If-None-Match.",
   middleware: [bearer] as const,
   request: { params: BagParams, query: BagHeadRequest },
   responses: {
@@ -70,6 +78,8 @@ const headRoute = createRoute({
 const resolvedRoute = createRoute({
   method: "get",
   path: "/bags/{id}/resolved",
+  operationId: "getResolvedBag",
+  summary: "Every file a machine receives, by path and hash",
   middleware: [bearer] as const,
   request: { params: BagParams, query: ResolvedBagRequest },
   responses: {
@@ -81,6 +91,8 @@ const resolvedRoute = createRoute({
 const missingRoute = createRoute({
   method: "post",
   path: "/bags/{id}/blobs/missing",
+  operationId: "findMissingBlobs",
+  summary: "Which contents the bag does not have yet",
   middleware: [bearer, largestBody(64 * 1024)] as const,
   request: {
     params: BagParams,
@@ -95,6 +107,8 @@ const missingRoute = createRoute({
 const putRoute = createRoute({
   method: "put",
   path: "/bags/{id}/blobs/{sha256}",
+  operationId: "putBlob",
+  summary: "Upload the content of one file, addressed by its SHA-256",
   middleware: [uploadBearer] as const,
   request: {
     params: BlobParams,
@@ -116,6 +130,8 @@ const putRoute = createRoute({
 const fetchRoute = createRoute({
   method: "post",
   path: "/bags/{id}/blobs/fetch",
+  operationId: "fetchBlobs",
+  summary: "Download contents by their SHA-256",
   middleware: [bearer, smallBody] as const,
   request: {
     params: BagParams,

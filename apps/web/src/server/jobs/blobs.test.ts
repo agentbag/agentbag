@@ -161,6 +161,23 @@ test("a year is kept on every plan, and less when the room gets short", async ()
   expect(await free.tool.pull()).toEqual({ [SKILL]: "before" })
 })
 
+test("Max keeps a year, however much there is", async () => {
+  const { account, tool } = await newTool()
+  await goPro(account.id, "active", "max")
+  await tool.push({ [SKILL]: "ancient" }, 0)
+  await tool.push({ [SKILL]: "one" }, 1)
+  await tool.push({ [SKILL]: "head" }, 2)
+  await ageAll(tool.bagId, 300)
+  await db
+    .update(blob)
+    .set({ size: 2_147_483_647 })
+    .where(eq(blob.accountId, account.id))
+  await forget(account.id)
+  await removeOldHistory()
+  expect(await seqsOf(tool.bagId)).toEqual([1, 2, 3])
+  expect(await stored(account.id, ["ancient", "one"])).toHaveLength(2)
+})
+
 test("a lapse of Pro takes nothing from the history", async () => {
   const { account, tool } = await newTool()
   await goPro(account.id)

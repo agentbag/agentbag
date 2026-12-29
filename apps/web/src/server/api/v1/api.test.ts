@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import {
   ApiError,
+  BAG_PARTS,
   DeviceCodeResponse,
   DeviceTokenResponse,
   MeResponse,
@@ -124,7 +125,8 @@ test("the device flow goes from a code to a working credential", async () => {
       bagId: signedIn.bagId,
       readOnly: false,
       agentsOff: [],
-      partsOff: ["memory"],
+      partsOff: ["memory", "plugins"],
+      parts: [...BAG_PARTS],
     },
     skillUpdates: {
       enabled: false,
@@ -377,7 +379,8 @@ test("a machine updates what it says about itself", async () => {
     bagId,
     readOnly: false,
     agentsOff: [],
-    partsOff: ["memory"],
+    partsOff: ["memory", "plugins"],
+    parts: [...BAG_PARTS],
   })
   const [stored] = await machines.list(id)
   expect(stored).toMatchObject(body)

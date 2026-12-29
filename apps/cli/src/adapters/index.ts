@@ -1,4 +1,5 @@
 import { AGENTS, type Agent } from "@agentbag/contract"
+import { isInstalled } from "../home.ts"
 import type { Config } from "../state.ts"
 import { claude } from "./claude.ts"
 import { codex } from "./codex.ts"
@@ -22,13 +23,12 @@ export async function activeAdapters(
   place: Place,
   consent: Config["consent"]
 ): Promise<Adapter[]> {
-  const active: Adapter[] = []
+  const active: Agent[] = []
   for (const agent of AGENTS) {
     if (consent?.agents[agent] !== place.home.agents[agent]) continue
-    const adapter = adapterFor(place, agent)
-    if (await adapter.detect()) active.push(adapter)
+    if (await isInstalled(place.home, agent)) active.push(agent)
   }
-  return active
+  return active.map((agent) => adapterFor({ ...place, peers: active }, agent))
 }
 
 /** The places that belong to no agent. */

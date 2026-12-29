@@ -10,6 +10,7 @@ const ONE: Record<Kind, string> = {
   mcp: "MCP server",
   hooks: "hook",
   memory: "memory folder",
+  plugins: "plugin",
   other: "other file",
 }
 

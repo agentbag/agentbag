@@ -26,6 +26,22 @@ What the tool writes for each agent. It follows the place that the agent's maker
 
 Memory is synced for Claude Code only, and only after you turn it on.
 
+## Plugins
+
+A plugin is somebody else's program that an agent downloads. The bag holds the list of plugins you use and where they come from, never their files. This part is off on every machine until you say yes there.
+
+| Agent | How it gets a plugin of the bag |
+|---|---|
+| Claude Code, Copilot CLI, Factory Droid | written into its settings: `enabledPlugins` and `extraKnownMarketplaces` |
+| OpenCode | npm packages, written into the plugin list of its settings |
+| Codex, Gemini CLI | `agentbag status` shows the command that you run |
+| Cursor | you add it in the app |
+| All others | not supported |
+
+Written means requested. The agent downloads the plugin at its next start, and the tool cannot see whether it did. This follows the makers' documentation. No plugin has been confirmed inside an agent yet.
+
+Only public sources go into a bag: a GitHub repository, a git address with https and no login in it, or an npm package. The tool cannot tell a private repository on GitHub from a public one, so the name of a private one can reach your bag.
+
 ## How far each one was checked
 
 For thirteen of them, the agent's own program listed at least one thing the tool had written: a skill, an MCP server or the instructions. Four are written from their makers' documentation and are not yet confirmed inside the agent: Cursor, Kiro, Zed and Junie.

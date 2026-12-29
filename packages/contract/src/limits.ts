@@ -2,7 +2,8 @@ export type Limits = {
   maxFileBytes: number
   maxBagFiles: number
   maxBagBytes: number
-  maxAccountBytes: number
+  /** `null` means no limit. */
+  maxAccountBytes: number | null
 }
 
 /** The server's defaults. The command line tool reads its limits from `/me`. */

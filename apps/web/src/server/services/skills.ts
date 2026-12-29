@@ -95,6 +95,7 @@ export async function screen(accountId: string, slug?: string) {
         commit: catalogSkill.commit,
         author: catalogSkill.author,
         licence: catalogSkill.licence,
+        category: catalogSkill.category,
         name: catalogSkill.name,
         description: catalogSkill.description,
         manifest: catalogSkill.manifest,

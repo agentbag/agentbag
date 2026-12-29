@@ -96,9 +96,9 @@ export async function paidAmong(slugs: string[], database: Database) {
   return new Set(rows.map(({ slug }) => slug))
 }
 
-/** When the account went from Pro to Free. `null` on Pro, or if it never had it. */
+/** When the account went back to Free. `null` on a paid plan, or if it never had one. */
 export async function proEnd(accountId: string, database: Database = db) {
-  if ((await planFor(accountId, database)) === "pro") return null
+  if ((await planFor(accountId, database)) !== "free") return null
   const [row] = await database
     .select({ at: max(membership.proEndedAt) })
     .from(membership)

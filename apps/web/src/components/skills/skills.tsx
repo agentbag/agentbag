@@ -1,38 +1,28 @@
 import { Link } from "@tanstack/react-router"
 import { Button } from "@workspace/ui/components/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@workspace/ui/components/dropdown-menu"
-import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
 import { Skeleton } from "@workspace/ui/components/skeleton"
-import {
-  BookOpenIcon,
-  ChevronRightIcon,
-  ChevronsUpDownIcon,
-  SearchIcon,
-} from "lucide-react"
+import { BookOpenIcon, ChevronRightIcon, SearchIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { ItemRowSkeleton } from "@/components/bag/contents"
 import { Facts } from "@/components/bag/parts"
 import { plural } from "@/components/bag/text"
 import { ButtonLink } from "@/components/button-link"
+import { ChoiceMenu } from "@/components/choice-menu"
 import { Badge } from "@/components/reui/badge"
 import { FramePanel } from "@/components/reui/frame"
 import { Section } from "@/components/security/section"
+import { SKILL_CATEGORIES } from "@/lib/skill-categories"
 import type {
   CatalogueEntry,
   PackSkills as Pack,
   SkillScreen,
 } from "@/server/services/skills"
-import { findSkills } from "./search"
+import { findSkills, NO_FILTER, optionsOf } from "./search"
 import { SkillState } from "./skill-state"
 
 /**
@@ -54,17 +44,14 @@ export function SkillCount({ count }: { count: number }) {
 const OPEN_TITLE = "Open sources"
 const OPEN_ABOUT =
   "Other people's work. We pinned and scanned these skills, but did not test them."
-/** The menu's value for no filter. */
-const ALL = ""
 
 export function OpenSkills({
   skills,
   canReadGitHub,
 }: Pick<SkillScreen, "skills" | "canReadGitHub">) {
-  const [text, setText] = useState("")
-  const [source, setSource] = useState(ALL)
-  const sources = [...new Set(skills.map(({ repository }) => repository))]
-  const found = findSkills(skills, text, source || null)
+  const [filter, setFilter] = useState(NO_FILTER)
+  const { sources, categories } = optionsOf(skills)
+  const found = findSkills(skills, filter)
   return (
     <Section
       title={<Counted title={OPEN_TITLE} count={found.length} />}
@@ -72,7 +59,7 @@ export function OpenSkills({
     >
       {skills.length > 0 && (
         <FramePanel className="flex flex-wrap items-center gap-2">
-          <InputGroup className="min-w-48 flex-1">
+          <InputGroup className="min-w-48 flex-1 max-sm:basis-full">
             <InputGroupAddon>
               <SearchIcon />
             </InputGroupAddon>
@@ -80,40 +67,26 @@ export function OpenSkills({
               type="search"
               aria-label="Search skills"
               placeholder="Search by name or purpose"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
+              value={filter.text}
+              onChange={(event) =>
+                setFilter({ ...filter, text: event.target.value })
+              }
             />
           </InputGroup>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="max-w-full max-md:min-h-11"
-                  aria-label={`Source: ${source || "all"}. Choose a source`}
-                />
-              }
-            >
-              <span className="truncate">{source || "All sources"}</span>
-              <ChevronsUpDownIcon data-icon="inline-end" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="min-w-56 max-w-[calc(100vw-2rem)]"
-            >
-              <DropdownMenuRadioGroup value={source} onValueChange={setSource}>
-                <DropdownMenuRadioItem value={ALL}>
-                  All sources
-                </DropdownMenuRadioItem>
-                {sources.sort().map((each) => (
-                  <DropdownMenuRadioItem key={each} value={each}>
-                    {each}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ChoiceMenu
+            name="Category"
+            all="All categories"
+            options={categories}
+            value={filter.category}
+            onChange={(category) => setFilter({ ...filter, category })}
+          />
+          <ChoiceMenu
+            name="Source"
+            all="All sources"
+            options={sources}
+            value={filter.source}
+            onChange={(source) => setFilter({ ...filter, source })}
+          />
         </FramePanel>
       )}
       {found.length === 0 && (
@@ -126,10 +99,7 @@ export function OpenSkills({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => {
-                setText("")
-                setSource(ALL)
-              }}
+              onClick={() => setFilter(NO_FILTER)}
             >
               Show all
             </Button>
@@ -144,7 +114,16 @@ export function OpenSkills({
 }
 
 function CatalogueRow({ skill }: { skill: CatalogueEntry }) {
-  const { id, name, description, repository, licence, scripts, state } = skill
+  const {
+    id,
+    name,
+    description,
+    repository,
+    licence,
+    scripts,
+    state,
+    category,
+  } = skill
   return (
     <SkillRow
       name={name}
@@ -159,6 +138,7 @@ function CatalogueRow({ skill }: { skill: CatalogueEntry }) {
       facts={
         <Facts
           facts={[
+            { key: "category", node: SKILL_CATEGORIES[category] },
             { key: "source", node: repository },
             ...(scripts > 0
               ? [{ key: "scripts", node: plural(scripts, "script file") }]

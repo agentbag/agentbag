@@ -1,7 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter as createTanStackRouter } from "@tanstack/react-router"
+import { createIsomorphicFn } from "@tanstack/react-start"
 import { ErrorPage, NotFoundPage } from "./components/status-page"
 import { routeTree } from "./routeTree.gen"
+
+/** Marks the scripts of one answer as ours, for pages that send a script policy. */
+const newNonce = createIsomorphicFn().server(() => ({
+  nonce: Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
+    "base64"
+  ),
+}))
 
 export function getRouter() {
   // One per request on the server, so nobody sees another person's data.
@@ -11,6 +19,7 @@ export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
     context: { queryClient },
+    ssr: newNonce(),
 
     scrollRestoration: true,
     defaultPreload: "intent",

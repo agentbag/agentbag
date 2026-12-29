@@ -4,6 +4,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Scripts,
+  useRouter,
 } from "@tanstack/react-router"
 import { Toaster } from "@workspace/ui/components/sonner"
 import appCss from "@workspace/ui/globals.css?url"
@@ -35,6 +36,7 @@ export const Route = createRootRouteWithContext<{
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const { ssr } = useRouter().options
   return (
     // The theme script sets the class before React takes over.
     <html lang="en" suppressHydrationWarning>
@@ -42,7 +44,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <ThemeProvider attribute="class" disableTransitionOnChange>
+        <ThemeProvider
+          attribute="class"
+          disableTransitionOnChange
+          nonce={ssr?.nonce}
+        >
           {/* Base UI popups need the app in its own stacking context. */}
           <div className="isolate">{children}</div>
           <Toaster />

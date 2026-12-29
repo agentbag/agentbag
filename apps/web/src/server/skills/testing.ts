@@ -66,3 +66,26 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 `
+
+/** Any number, as long as every test file that publishes a catalogue uses it. */
+const CATALOGUE_TURN = 20261229
+
+/**
+ * The catalogue is published as a whole, and the test files share one
+ * database: a file that publishes its own takes away what another one counts
+ * on. A file that depends on its catalogue holds this for as long as it runs,
+ * so such files take turns. Returns what gives the turn back.
+ */
+export async function holdCatalogue(client: {
+  reserve(): Promise<{
+    unsafe(query: string): PromiseLike<unknown>
+    release(): void
+  }>
+}) {
+  const own = await client.reserve()
+  await own.unsafe(`select pg_advisory_lock(${CATALOGUE_TURN})`)
+  return async () => {
+    await own.unsafe(`select pg_advisory_unlock(${CATALOGUE_TURN})`)
+    own.release()
+  }
+}

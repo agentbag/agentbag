@@ -1,8 +1,9 @@
+import type { SkillCategory } from "../../lib/skill-categories.ts"
 import type { ArchiveEntry } from "./archive.ts"
 import { type CheckedSkill, checkSkill } from "./check.ts"
 import { readRepository } from "./github.ts"
 import { licenceOf, type OpenLicence } from "./licence.ts"
-import type { SkillSource } from "./sources.ts"
+import { type SkillSource, skillsOf } from "./sources.ts"
 
 const LICENCE_FILE =
   /^(?:licen[cs]e|copying)(?:-(?:mit|isc|bsd|apache|apache-2\.0|cc0|cc-by))?(?:\.(?:md|txt))?$/i
@@ -60,6 +61,7 @@ export type CatalogueSkill = CheckedSkill & {
   commit: string
   author: string
   licence: OpenLicence
+  category: SkillCategory
 }
 export type RefusedSkill = {
   repository: string
@@ -69,13 +71,14 @@ export type RefusedSkill = {
 
 /** Downloads a source at its commit and checks each of its skills. */
 export async function collect(source: SkillSource) {
-  const { repository, commit, author, licence, folder } = source
+  const { repository, commit, author, licence } = source
   const [owner = "", repo = ""] = repository.split("/")
-  const paths = source.skills.map((name) => `${folder}/${name}`)
+  const wanted = skillsOf(source)
   const { commit: found, entries } = await readRepository(
     { owner, repo, ref: commit, path: "" },
     (path) =>
-      isLegalFile(path) || paths.some((each) => path.startsWith(`${each}/`)),
+      isLegalFile(path) ||
+      wanted.some((each) => path.startsWith(`${each.path}/`)),
     LIMITS,
     MOST_SECONDS
   )
@@ -83,7 +86,7 @@ export async function collect(source: SkillSource) {
 
   const skills: CatalogueSkill[] = []
   const refused: RefusedSkill[] = []
-  for (const path of paths) {
+  for (const { path, category } of wanted) {
     const { files, licence: read } = skillIn(entries, path)
     const checked = checkSkill(files)
     const problems = "problems" in checked ? [...checked.problems] : []
@@ -95,7 +98,7 @@ export async function collect(source: SkillSource) {
     if ("problems" in checked || problems.length > 0) {
       refused.push({ repository, path, problems })
     } else {
-      const about = { repository, path, commit, author, licence }
+      const about = { repository, path, commit, author, licence, category }
       skills.push({ ...checked.skill, ...about })
     }
   }

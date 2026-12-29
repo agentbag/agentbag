@@ -1,11 +1,20 @@
 import {
   AGENTS,
+  type Agent,
+  agentsForPlugin,
   CLI_NAME,
   DEFAULT_ORIGIN,
+  PLUGIN_BY_HAND_AGENTS,
   PRODUCT_NAME,
+  parseBagPath,
+  pluginCommands,
+  pluginId,
+  readPlugin,
+  sourceAddress,
 } from "@agentbag/contract"
 import { activeAdapters, commonSources } from "../adapters/index.ts"
 import { startsSync } from "../adapters/own-hooks.ts"
+import type { Place } from "../adapters/types.ts"
 import { findChanges, scanAll } from "../changes.ts"
 import { AGENT_NAMES, detectAgents } from "../home.ts"
 import { clean, type Io } from "../io.ts"
@@ -66,6 +75,8 @@ export async function statusCommand(io: Io): Promise<number> {
       `No agent that starts a sync is on, so nothing syncs by itself. Run: ${CLI_NAME} sync`
     )
 
+  for (const line of pluginsByHand(place, active)) io.out(line)
+
   const last = await place.state.lastSync()
   if (last)
     io.out(
@@ -96,4 +107,41 @@ export async function statusCommand(io: Io): Promise<number> {
   if (config.latestVersion && config.latestVersion !== io.version)
     io.out(`Version ${clean(config.latestVersion)} is available.`)
   return 0
+}
+
+/**
+ * The plugins of the bag for agents that take one only from a person. Whether
+ * it was done cannot be seen here, so they stay in the list.
+ */
+function pluginsByHand(
+  { ledger, partsOff }: Place,
+  active: readonly Agent[]
+): string[] {
+  if (partsOff.includes("plugins")) return []
+  const plugins = Object.entries(ledger.files).flatMap(([path, { text }]) => {
+    const isIt = parseBagPath(path)?.kind === "plugin"
+    const plugin = isIt ? readPlugin(text) : undefined
+    return plugin?.enabled ? [plugin] : []
+  })
+  return PLUGIN_BY_HAND_AGENTS.flatMap((agent) => {
+    if (!active.includes(agent)) return []
+    const wanted = plugins.filter(
+      (plugin) =>
+        plugin.agents.includes(agent) && agentsForPlugin(plugin).includes(agent)
+    )
+    if (wanted.length === 0) return []
+    const name = AGENT_NAMES[agent]
+    if (agent === "cursor")
+      return [
+        `Plugins that you install in ${name} yourself, on its Customize page:`,
+        ...wanted.map(
+          (plugin) => `  ${pluginId(plugin)}, ${sourceAddress(plugin.source)}`
+        ),
+      ]
+    const commands = wanted.flatMap((plugin) => pluginCommands(plugin, agent))
+    return [
+      `Plugins that you add to ${name} yourself, if they are not there yet:`,
+      ...[...new Set(commands)].map((command) => `  ${command}`),
+    ]
+  })
 }

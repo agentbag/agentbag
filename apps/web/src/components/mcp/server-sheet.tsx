@@ -55,6 +55,7 @@ import {
 } from "@/lib/mcp-catalog"
 import { mcpDetailQuery } from "@/lib/mcp-queries"
 import type { CatalogDetail, McpScreen } from "@/server/services/mcpCatalogView"
+import { ServerPicture } from "./server-picture"
 
 /** One server of the catalogue. `name` is from the page's address. */
 export function ServerSheet({
@@ -120,6 +121,7 @@ function Detail({
     <>
       <SheetHeader className="pr-14">
         <div className="flex flex-wrap items-center gap-2">
+          <ServerPicture server={server} />
           <SheetTitle className="min-w-0 break-words">{title}</SheetTitle>
           {inBag.length > 0 && (
             <Badge variant="success-light">In your bag</Badge>

@@ -3,7 +3,7 @@ export const BILLING_ENTRIES = [] as const
 
 export const BILLING_KEY = ["billing"] as const
 
-export const useIsPaying = () => false
+export const usePaidPlan = (): string | null => null
 
 export const readBillingAhead = (_client: unknown) => {}
 

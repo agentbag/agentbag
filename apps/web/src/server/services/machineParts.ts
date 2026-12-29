@@ -7,6 +7,9 @@ type Installed = Awaited<ReturnType<typeof list>>[number]
 export function partsOf({ partsOff, partReports }: Installed) {
   return BAG_PARTS.map((id) => ({
     id,
+    /** The tool there speaks of its parts, and not of this one: it is older. */
+    isUnknownThere:
+      partReports !== null && !partReports.some(({ part }) => part === id),
     name: PART_NAMES[id],
     /** What the user chose. The machine follows at its next sync. */
     on: !partsOff.includes(id),

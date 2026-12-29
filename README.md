@@ -21,7 +21,7 @@ This repository is all of it: the server with its dashboard, and the command lin
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/bag-dark.png">
-  <img src="docs/images/bag-light.png" alt="The dashboard: a bag with eight skills, some written by the owner and some from a pack">
+  <img src="docs/images/bag-light.png" alt="The dashboard: a bag with eight skills, some written by the owner and some from a pack, under a bar that moves between skills, instructions and MCP servers">
 </picture>
 
 ## Start
@@ -100,18 +100,18 @@ When two machines change the same file, one of them becomes the bag's version an
 
 ### Skills and MCP servers, found and added in place
 
-The dashboard lists skills from public collections, each with its licence, and the servers of the official [MCP Registry](https://registry.modelcontextprotocol.io). Adding one puts it into the bag, and the next sync puts it on your machines.
+The dashboard lists skills from public collections, each with its licence, and the servers of the official [MCP Registry](https://registry.modelcontextprotocol.io). Skills can be filtered by subject, servers by how they run. Adding one puts it into the bag, and the next sync puts it on your machines.
 
 All of it is other people's work. A skill is pinned to one version and scanned for secrets, hidden characters and unsafe paths, but nobody has tested it. An MCP server is not checked at all. The dashboard says so where you add them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcp-dark.png">
-  <img src="docs/images/mcp-light.png" alt="The MCP servers screen: the registry's servers, three of them already in the bag">
+  <img src="docs/images/mcp-light.png" alt="The MCP servers screen: the registry's servers with their pictures, three of them already in the bag">
 </picture>
 
 ### Each machine decides
 
-A work laptop does not need your personal hooks. Each machine picks the agents the bag goes into and what it syncs: skills, instructions, MCP servers, hooks, and Claude Code's memory, which stays off until you turn it on.
+A work laptop does not need your personal hooks. Each machine picks the agents the bag goes into and what it syncs: skills, instructions, MCP servers, hooks, Claude Code's memory, and the list of your plugins. The last two stay off until you turn them on.
 
 ### Packs
 
@@ -126,6 +126,7 @@ It reads and writes, in your home folder:
 | The folders of the agents it finds, such as `~/.claude`, `~/.codex`, `~/.copilot`, and `~/.agents/skills` | Your skills, the MCP servers and hooks in the settings, and your personal instructions, where the bag's part stands in a marked block |
 | `~/.claude.json` | Claude Code's MCP servers, and nothing else in that file |
 | The same settings | A hook of its own that starts a sync when a session starts, and a second one when it ends, for agents that have such hooks |
+| The settings of Claude Code, Copilot CLI, Factory Droid and OpenCode | Only after a yes, or with `--plugins`: which plugins you use and their public sources. The agent downloads them itself. No plugin has been confirmed inside an agent yet ([details](docs/agents.md#plugins)) |
 | `~/.claude/projects/*/memory` | Only after a yes: `setup` asks for it by itself, or you give `--memory` |
 | `~/.agentbag` | The address of the server, this machine's credential, a list of every file it wrote, backups of what it replaced, the hook scripts and the copy of the tool that they run |
 
@@ -145,7 +146,7 @@ What a bag holds does act on your machine, because your agents use it: a hook is
 ## What the server does
 
 - It sends nothing to us: no telemetry, no licence check, no update check.
-- It reads two public lists, and you can switch both off: the MCP Registry, once a day, and skills from GitHub, at each start and when you add one by its address. [docs/self-hosting.md](docs/self-hosting.md) names every address it asks.
+- It reads three things from others, and each has a switch: the list of the MCP Registry, once a day; skills from GitHub, at each start and when you add one by its address; and the small pictures of MCP servers, from GitHub or from the web addresses that their makers gave to the registry, when somebody sees a server for the first time and now and then after that. A picture is never read from an address inside your network. [docs/self-hosting.md](docs/self-hosting.md) names whom it asks and when.
 - It never updates itself. You pull and rebuild when you want a new version.
 - Everything is in one PostgreSQL database, so a backup is one `pg_dump` and a copy of your `.env`. After a restore your machines notice that the server went back, remove nothing, and send again what it lost. The guide names the two limits of that.
 - It is two containers. Idle, they used about 300 MB of memory on our test machine.
@@ -156,7 +157,7 @@ What a bag holds does act on your machine, because your agents use it: a hook is
 
 ## Where it stands
 
-This is version 0.1 and it is young. The server and the tool are tested against each other, in a browser and with real files, on Windows. The tool has had smaller runs on Linux and none yet on macOS. Four agents (Cursor, Kiro, Zed and Junie) are written from their makers' documentation and are not yet confirmed inside the agent itself.
+This is version 0.2 and it is young. The server and the tool are tested against each other, in a browser and with real files, on Windows. The tool has had smaller runs on Linux and none yet on macOS. Four agents (Cursor, Kiro, Zed and Junie) are written from their makers' documentation and are not yet confirmed inside the agent itself.
 
 If something breaks, open an issue and add what `agentbag doctor` prints. Take your email and your server's address out of it first.
 

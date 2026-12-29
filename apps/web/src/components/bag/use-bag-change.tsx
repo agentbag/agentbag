@@ -42,6 +42,8 @@ function titleOf(change: BagChange, leftOut: string[]) {
       return "Pack removed"
     case "write":
       return change.base === null ? "Added to the bag" : "Change saved"
+    case "switch-plugin":
+      return change.on ? "Plugin switched on" : "Plugin switched off"
     case "remove-file":
       return "File removed"
     case "remove-item":

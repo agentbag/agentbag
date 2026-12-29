@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import {
+  BAG_PARTS,
   BLOB_FETCH_BATCH,
   BLOB_MISSING_BATCH,
   type Change,
@@ -580,6 +581,7 @@ async function pullChanges(
     ledger.behind.length === 0 &&
     Object.keys(ledger.pushed).length === 0 &&
     Object.keys(ledger.applying).length === 0 &&
+    BAG_PARTS.every((part) => ledger.parts.includes(part)) &&
     [...scans.values()].every(({ source, scan: each }) => {
       const record = ledger.sources[source.id]
       if (!record) return false
@@ -702,6 +704,7 @@ async function pullChanges(
     seenId: null,
     tag: resolved.resolvedTag,
     packs: files.packs,
+    parts: [...BAG_PARTS],
     pushed: {},
     pushedSeq: 0,
     pushedId: null,
@@ -740,16 +743,16 @@ async function writtenFor(changed: Map<Adapter, string[]>) {
   })
 }
 
-/** MCP servers and hooks, whose meaning is compared and not only the bytes. */
+/** Files whose meaning is compared and not only the bytes. */
 function isStructured(path: string): boolean {
   const kind = parseBagPath(path)?.kind
-  return kind === "mcp" || kind === "hook"
+  return kind === "mcp" || kind === "hook" || kind === "plugin"
 }
 
 /**
  * The contents that some place on this machine does not have yet, and those of
- * all MCP servers and hooks. They are known by what is in them, also when their
- * part of the bag is off here and is switched on later.
+ * all MCP servers, hooks and plugins. They are known by what is in them, also
+ * when their part of the bag is off here and is switched on later.
  */
 function needed(
   entries: Map<string, FileEntry>,

@@ -78,6 +78,27 @@
       "when": 1798479726277,
       "tag": "0010_skill_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798507826223,
+      "tag": "0011_catalog_filters_and_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798507886223,
+      "tag": "0012_max_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798507946223,
+      "tag": "0013_machine_plugins",
+      "breakpoints": true
     }
   ]
 }

@@ -182,7 +182,9 @@ function checkFile(
     !place ||
     !isOurs ||
     place.kind === "instructions" ||
-    place.kind === "memory"
+    place.kind === "memory" ||
+    // Which programs of others run on a machine is for its user to say.
+    place.kind === "plugin"
   ) {
     return { problems: ["does not belong in a pack"], bytes }
   }

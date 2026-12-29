@@ -32,6 +32,10 @@ const LAYOUT: [string, ReturnType<typeof parseBagPath>][] = [
     { kind: "pack-instructions", name: "design", rest: "" },
   ],
   ["mcp/github.json", { kind: "mcp", name: "github", rest: "" }],
+  [
+    "plugins/formatter-0a1b2c3d.json",
+    { kind: "plugin", name: "formatter-0a1b2c3d", rest: "" },
+  ],
   ["hooks/format.json", { kind: "hook", name: "format", rest: "" }],
   [
     "hooks/scripts/lib/format.sh",

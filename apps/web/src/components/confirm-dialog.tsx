@@ -12,7 +12,8 @@ import { ProgressButton } from "@/components/form"
 import { WhileOpen } from "@/components/while-open"
 
 /**
- * One plain question before something that cannot be undone. `onConfirm` answers
+ * One plain question before something that cannot be undone, or that costs
+ * money: that is not a danger, so `variant` is "default". `onConfirm` answers
  * what went wrong, which stays in the window, or `null` to close it.
  */
 export function ConfirmDialog({
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   cancelLabel = "Keep it",
+  variant = "destructive",
   onConfirm,
   onClose,
 }: {
@@ -29,6 +31,7 @@ export function ConfirmDialog({
   description: ReactNode
   confirmLabel: string
   cancelLabel?: string
+  variant?: "destructive" | "default"
   onConfirm: () => Promise<ReactNode | null>
   onClose: () => void
 }) {
@@ -66,7 +69,7 @@ export function ConfirmDialog({
             <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
             <ProgressButton
               type="button"
-              variant="destructive"
+              variant={variant}
               busy={busy}
               onClick={confirm}
             >

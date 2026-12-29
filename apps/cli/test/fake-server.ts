@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto"
 import {
   AddPackRequest,
+  BAG_PARTS,
   BAG_SEQ_HEADER,
   BAG_VERSION_ID_HEADER,
   BagHeadRequest,
@@ -8,6 +9,7 @@ import {
   type Change,
   type Conflict,
   DEFAULT_LIMITS,
+  DEFAULT_PARTS_OFF,
   DeviceCodeRequest,
   DeviceTokenRequest,
   FetchBlobsRequest,
@@ -112,6 +114,8 @@ export class FakeServer {
   hasAgentChoice = true
   /** False for a server from before the parts of the bag could. */
   hasPartChoice = true
+  /** Set to `FIRST_PARTS` for a server from before the later parts. */
+  parts: readonly string[] = BAG_PARTS
   /** False for a server from before the ids of versions. */
   hasVersionIds = true
   readOnly = false
@@ -264,7 +268,9 @@ export class FakeServer {
         bagId: old?.bagId ?? this.bag.id,
         token: `token-${randomUUID()}`,
         agentsOff: old?.agentsOff ?? [],
-        partsOff: old?.partsOff ?? ["memory"],
+        partsOff:
+          old?.partsOff ??
+          DEFAULT_PARTS_OFF.filter((part) => this.parts.includes(part)),
       })
       return {
         deviceCode: installationId,
@@ -300,6 +306,9 @@ export class FakeServer {
       readOnly: this.readOnly,
       ...(this.hasAgentChoice ? { agentsOff: machine.agentsOff } : {}),
       ...(this.hasPartChoice ? { partsOff: machine.partsOff } : {}),
+      ...(this.hasPartChoice && this.parts.includes("plugins")
+        ? { parts: [...this.parts] }
+        : {}),
     })
     if (path === "/logout") {
       this.machines.delete(installation)
@@ -325,6 +334,8 @@ export class FakeServer {
       const { bagId, agentChoice, agentReports, partChoice, partReports } =
         UpdateMachineRequest.parse(body)
       if (!this.hasPartChoice && (partChoice || partReports))
+        throw new Failure(400, "validation")
+      if (partChoice && !this.parts.includes(partChoice.part))
         throw new Failure(400, "validation")
       if (partChoice) this.choosePart(partChoice.part, partChoice.on, machine)
       if (partReports) this.partReports = partReports

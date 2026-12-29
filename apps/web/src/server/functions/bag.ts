@@ -107,6 +107,11 @@ const Change = z.discriminatedUnion("do", [
     base: Sha256.nullable(),
   }),
   z.strictObject({ do: z.literal("remove-file"), path: Path }),
+  z.strictObject({
+    do: z.literal("switch-plugin"),
+    path: Path,
+    on: z.boolean(),
+  }),
   z.strictObject({ do: z.literal("remove-item"), id: Path }),
   z.strictObject({
     do: z.literal("add-server"),
@@ -271,6 +276,8 @@ async function applyChange(
       )
     case "write":
       return done(await bagEdits.write(edit, change))
+    case "switch-plugin":
+      return done(await bagEdits.switchPlugin(edit, change))
     case "remove-file":
       return done(await bagEdits.removeFile(edit, change.path))
     case "remove-item":

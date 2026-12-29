@@ -6,8 +6,10 @@ import {
   DEFAULT_LIMITS,
   DEFAULT_ORIGIN,
   DEFAULT_PARTS_OFF,
+  FIRST_PARTS,
   FileEntry,
   PushVersionRequest,
+  parseBagPath,
   Sha256,
   SKILL_UPDATE_AGENTS,
   sameEntry,
@@ -50,8 +52,15 @@ const Config = z.object({
    * has answered: until then only the consent to memory counts.
    */
   partsOff: z.array(z.string()).nullable().default(null),
+  /**
+   * The parts that the tool knew when it saved `partsOff`. A tool from before
+   * plugins did not write that they are off, and nobody has said yes to them.
+   */
+  knownParts: z.array(z.string()).default([...FIRST_PARTS]),
   /** The user has said yes or no to memory, so setup does not ask again. */
   isMemoryAsked: z.boolean().default(false),
+  /** The same for plugins. */
+  isPluginsAsked: z.boolean().default(false),
   /**
    * The server's id of this machine when its choices were followed last. After
    * signing in again it may be another one, which knows nothing of them.
@@ -81,8 +90,15 @@ export function activeConsent({
 export function partsOffIn({
   partsOff,
   consent,
-}: Pick<Config, "partsOff" | "consent">): readonly string[] {
-  return partsOff ?? (consent?.memory ? [] : DEFAULT_PARTS_OFF)
+  knownParts,
+}: Pick<Config, "partsOff" | "consent" | "knownParts">): readonly string[] {
+  const off: readonly string[] =
+    partsOff ??
+    DEFAULT_PARTS_OFF.filter((part) => part !== "memory" || !consent?.memory)
+  const later = DEFAULT_PARTS_OFF.filter(
+    (part) => !knownParts.includes(part) && !off.includes(part)
+  )
+  return [...off, ...later]
 }
 
 const Credential = z.object({
@@ -116,6 +132,11 @@ const Item = z.object({
   read: z.string().optional(),
   /** What `hash` was before one of the marks below took its place. */
   before: z.string().optional(),
+  /**
+   * A plugin's bag file from before the server went back. What an agent's
+   * settings hold does not say which other agents it is for.
+   */
+  text: z.string().optional(),
 })
 export type Item = z.infer<typeof Item>
 
@@ -127,7 +148,7 @@ export type SourceRecord = z.infer<typeof SourceRecord>
 
 const BagFile = z.object({
   entry: FileEntry,
-  /** Kept for MCP servers and hooks, to compare meanings. */
+  /** Kept for MCP servers, hooks and plugins, to compare meanings. */
   text: z.string().optional(),
 })
 
@@ -139,6 +160,11 @@ const Ledger = z.object({
   versionId: z.string().nullable().default(null),
   tag: z.string().nullable().default(null),
   packs: z.array(z.string()).default([]),
+  /**
+   * The parts that the tool knew at the last complete pull. Files of a later
+   * part were passed over then, so an unchanged bag has to be read once more.
+   */
+  parts: z.array(z.string()).default([...FIRST_PARTS]),
   files: z.record(z.string(), BagFile).default({}),
   sources: z.record(z.string(), SourceRecord).default({}),
   /** Pushed since the last complete pull: what each place held then. */
@@ -630,14 +656,18 @@ export function startAnew(
 ): void {
   forgetVersion(ledger)
   forgetPushes(ledger)
+  const { files } = ledger
   ledger.files = Object.fromEntries(
-    Object.entries(ledger.files).filter(([path, { entry }]) =>
-      isThere(path, entry)
-    )
+    Object.entries(files).filter(([path, { entry }]) => isThere(path, entry))
   )
   for (const { items } of Object.values(ledger.sources))
     for (const [path, item] of Object.entries(items))
-      if (!Object.hasOwn(ledger.files, path)) mark(item, NOT_IN_BAG)
+      if (!Object.hasOwn(ledger.files, path)) {
+        const text = files[path]?.text
+        if (text !== undefined && parseBagPath(path)?.kind === "plugin")
+          item.text = text
+        mark(item, NOT_IN_BAG)
+      }
 }
 
 export function recordOf(ledger: Ledger, source: string): SourceRecord {

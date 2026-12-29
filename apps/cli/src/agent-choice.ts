@@ -96,8 +96,8 @@ export async function noteLocal(
 ): Promise<void> {
   const { id } = source
   if (ledger.sources[id]) return
-  const { found, isThere, notes } = await source.scan()
-  const names = new Set<string>()
+  const { found, isThere, notes, passedOver = [] } = await source.scan()
+  const names = new Set<string>(passedOver)
   for (const { path, entry } of found.values()) {
     const bag = ledger.files[path]?.entry
     if (bag && sameEntry(bag, entry)) continue
@@ -261,7 +261,7 @@ export async function takeOut(
     delete ledger.local[id]
   const files = ids.flatMap((id) => {
     const [, kind = "", name, path = ""] =
-      /^(instructions|mcp|hooks):([^:]*):(.+)$/s.exec(id) ?? []
+      /^(instructions|mcp|hooks|plugins):([^:]*):(.+)$/s.exec(id) ?? []
     const owner = AGENTS.find((each) => each === name)
     return owner ? [{ kind, owner, path }] : []
   })

@@ -89,6 +89,9 @@ export const RUN_KINDS = {
 } as const
 export type RunKind = keyof typeof RUN_KINDS
 
+/** Where this server hands out the pictures of the catalogue. */
+export const MCP_PICTURE_PATH = "/api/mcp-picture"
+
 /** Something that the entry lets the user leave out. */
 export type Choice = {
   id: string
@@ -678,6 +681,58 @@ export function usedBy(
     return shape(made?.server.url) === shape(url)
   })
   return at < 0 ? null : { index: entry.packages.length + at, version: null }
+}
+
+const hostOf = (url: string) =>
+  /^https?:\/\/([^/?#]+)/i
+    .exec(url)?.[1]
+    ?.replace(/\$?\{[^{}]*\}/g, "*")
+    .toLowerCase()
+
+/** An index holds no long text, and no real name is as long as this. */
+const LONGEST_TARGET = 255
+
+/**
+ * What an entry starts or asks: the names of its packages without a version,
+ * and the hosts of its addresses, as written and with the entry's own values in
+ * them. `usedBy` finds only a server that shares one.
+ */
+export function targetsOf(entry: CatalogEntry) {
+  const { packages, remotes } = entry
+  const names = packages.map((part) =>
+    part?.registryType === "oci"
+      ? imageParts(part.identifier).image
+      : part?.identifier
+  )
+  const hosts = remotes.flatMap((remote, place) => {
+    if (!remote) return []
+    const written = hostOf(remote.url)
+    if (!written?.includes("*")) return [written]
+    const choice = { name: "server", include: new Set<string>() }
+    const made = serverFrom(entry, packages.length + place, choice)
+    return [written, hostOf(made?.server.url ?? "")]
+  })
+  const targets = [...names, ...hosts].filter(
+    (name) => name !== undefined && name !== "" && name.length <= LONGEST_TARGET
+  )
+  return [...new Set(targets)] as string[]
+}
+
+/** The same of a server in a bag, with some words that name nothing. */
+export function targetsOfServer({
+  args,
+  url,
+}: {
+  args?: string[] | undefined
+  url?: string | undefined
+}) {
+  const names = (args ?? []).flatMap((argument) => [
+    argument,
+    argument.replace(/(?<=.)@[^@/]*$/, ""),
+    imageParts(argument).image,
+  ])
+  const host = url && hostOf(url)
+  return [...new Set(host ? [...names, host] : names)]
 }
 
 function pinIn(

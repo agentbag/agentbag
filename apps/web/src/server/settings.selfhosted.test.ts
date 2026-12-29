@@ -44,12 +44,19 @@ test("billing settings are passed over, whatever they hold", () => {
 })
 
 test("what it reads from others is on, and each part can be off", () => {
-  const { mcpRegistryUrl, skillsFromGitHub } = readSettings(complete)
+  const { mcpRegistryUrl, mcpPictures, skillsFromGitHub } =
+    readSettings(complete)
   expect(mcpRegistryUrl).toBe("https://registry.modelcontextprotocol.io")
+  expect(mcpPictures).toBe(true)
   expect(skillsFromGitHub).toBe(true)
-  const off = { MCP_REGISTRY_URL: "", SKILLS_FROM_GITHUB: "off" }
+  const off = {
+    MCP_REGISTRY_URL: "",
+    MCP_PICTURES: "off",
+    SKILLS_FROM_GITHUB: "off",
+  }
   expect(readSettings({ ...complete, ...off })).toMatchObject({
     mcpRegistryUrl: null,
+    mcpPictures: false,
     skillsFromGitHub: false,
   })
 })

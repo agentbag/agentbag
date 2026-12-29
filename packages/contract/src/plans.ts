@@ -1,17 +1,19 @@
-export const PLANS = ["free", "pro"] as const
+/** The lowest first: a higher plan has everything of those before it. */
+export const PLANS = ["free", "pro", "max"] as const
 export type Plan = (typeof PLANS)[number]
+export type PaidPlan = Exclude<Plan, "free">
 
 /** `null` means no limit. */
 export type PlanLimits = {
   bags: number | null
   machines: number | null
   historyDays: number
-  maxAccountBytes: number
+  maxAccountBytes: number | null
   paidPacks: boolean
   skillUpdates: boolean
 }
 
-export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
+export const PLAN_LIMITS = {
   free: {
     bags: 1,
     machines: 2,
@@ -28,10 +30,24 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     paidPacks: true,
     skillUpdates: true,
   },
-}
+  max: {
+    bags: null,
+    machines: null,
+    historyDays: 365,
+    maxAccountBytes: null,
+    paidPacks: true,
+    skillUpdates: true,
+  },
+} satisfies Record<Plan, PlanLimits>
 
 /** Amounts are in cents. */
 export const PRICES = {
-  monthly: { amount: 900, currency: "USD" },
-  yearly: { amount: 7900, currency: "USD" },
-} as const
+  pro: {
+    monthly: { amount: 900, currency: "USD" },
+    yearly: { amount: 7900, currency: "USD" },
+  },
+  max: {
+    monthly: { amount: 1900, currency: "USD" },
+    yearly: { amount: 16900, currency: "USD" },
+  },
+} as const satisfies Record<PaidPlan, object>

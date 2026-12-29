@@ -30,8 +30,8 @@ param([switch]$Uninstall)
   $ProgressPreference = 'SilentlyContinue'
 
   # >>> pins, updated with each release
-  $PinnedVersion = '0.1.1'
-  $PinnedIntegrity = 'sha512-RfGpPbrZMeTcsLgCmXCShHaxfLXkBH8wZAM+SEP+WCib9jhiJJmxOAUZ+aGdqHUoEFQuqn/GIfj8b8Sc4RmQoQ=='
+  $PinnedVersion = '0.2.0'
+  $PinnedIntegrity = 'sha512-ou+yzgVjMCKwDbNr0hSlNRYrOYftnDEPpKnttvc63BIZPv1f8A7LcHSN6EoV2fuSeupXEeJ85ECYruxZp8gfEw=='
   $NodeVersion = '26.15.1'
   $NodeSha256 = @{
     'arm64' = '41319cc1ed09ff2ec785fcc23343867d03e9479c5ebed3546a7fa50fb220729a'

@@ -336,6 +336,9 @@ importers:
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      web-bot-auth:
+        specifier: 0.3.0
+        version: 0.3.0
 
   packages/contract:
     dependencies:
@@ -2565,6 +2568,9 @@ packages:
   html-void-elements@3.0.0:
     resolution: {integrity: sha512-bEqo66MRXsUGxWHV5IP0PUiAWwoEjba4VCzg0LjFJBpchPaTfyfCKTG6bc5F8ucKec3q5y6qOdGyYTSBEvhCrg==}
 
+  http-message-sig@0.4.0:
+    resolution: {integrity: sha512-CdhCl1YuGrimqAfhNUJsLhO/F0SOru70JOwITAk0PM5WEvuVOuLL61OC1WypMpZIyylNsP7vEJDKbmXeG/i/dQ==}
+
   human-signals@2.1.0:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
@@ -2705,6 +2711,9 @@ packages:
 
   jsonfile@6.2.1:
     resolution: {integrity: sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q==}
+
+  jsonwebkey-thumbprint@0.2.0:
+    resolution: {integrity: sha512-ZJ5/4zXtDmgep9xtCVZiw9X5dy2sPvkvkbm3Z48/Yor+m7huY0+hTBBY97vnyF+Frk3dxuUC1cNCfbYgWirYhA==}
 
   kleur@3.0.3:
     resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
@@ -3328,6 +3337,10 @@ packages:
     resolution: {integrity: sha512-aulFJcD6YK8V1G7iRB5tigAP4TsHBZZrOV8pjV++zdUwmeV8uzbY7yn6h9MswN62adStNZFuCIx4haBnRuMDaw==}
     engines: {node: '>=18'}
 
+  structured-headers@2.1.1:
+    resolution: {integrity: sha512-Ub9mpW7mtzUC7yM7Vrl+CwvHvXa4WhKWROUM9YKmkOsI55dMSg2rhiA7Q5vwRixQk1ndQ2m8YiM6YhO+GJn9LQ==}
+    engines: {node: '>=18', npm: '>=6'}
+
   systeminformation@5.33.41:
     resolution: {integrity: sha512-kd9fuznRcU2bz5fqmrvyTqtP4twHAQuyRwaM0Pp6y1sB0Eyy1kTPp6C79xa1JglwNEfBtkpwGc37g3goKP4PKQ==}
     engines: {node: '>=10.0.0'}
@@ -3595,6 +3608,9 @@ packages:
         optional: true
       jsdom:
         optional: true
+
+  web-bot-auth@0.3.0:
+    resolution: {integrity: sha512-LaCrcb/N8sIcqCf+kmMMyNImCjn7j1wX8RH5lhDXReCGPdpjw00MK2L1+EfeL6Kqq0mc3XmF3pj94oJpVVXvlQ==}
 
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
@@ -5533,6 +5549,10 @@ snapshots:
 
   html-void-elements@3.0.0: {}
 
+  http-message-sig@0.4.0:
+    dependencies:
+      structured-headers: 2.1.1
+
   human-signals@2.1.0: {}
 
   human-signals@8.0.1: {}
@@ -5619,6 +5639,8 @@ snapshots:
       universalify: 2.0.1
     optionalDependencies:
       graceful-fs: 4.2.12
+
+  jsonwebkey-thumbprint@0.2.0: {}
 
   kleur@3.0.3: {}
 
@@ -6201,6 +6223,8 @@ snapshots:
 
   strip-final-newline@4.0.0: {}
 
+  structured-headers@2.1.1: {}
+
   systeminformation@5.33.41: {}
 
   tagged-tag@1.0.0: {}
@@ -6396,6 +6420,12 @@ snapshots:
       '@types/node': 24.19.5
     transitivePeerDependencies:
       - msw
+
+  web-bot-auth@0.3.0:
+    dependencies:
+      http-message-sig: 0.4.0
+      jsonwebkey-thumbprint: 0.2.0
+      structured-headers: 2.1.1
 
   webpack-virtual-modules@0.6.2: {}
 

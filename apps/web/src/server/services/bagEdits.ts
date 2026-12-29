@@ -8,7 +8,12 @@ import {
   HookDefInput,
   isIgnoredPath,
   McpServerInput,
+  PluginInput,
+  PluginSource,
   parseBagPath,
+  pluginId,
+  pluginPath,
+  readPlugin,
 } from "@agentbag/contract"
 import { SHARED_INSTRUCTIONS } from "@/lib/bag-items"
 import { serverFrom, withVersion } from "@/lib/mcp-catalog"
@@ -68,7 +73,9 @@ function push(edit: Edit, changes: Change[], message: string) {
  */
 export async function write(
   edit: Edit,
-  { path, text, base }: { path: string; text: string; base: string | null }
+  { path, text, base }: { path: string; text: string; base: string | null },
+  /** What the history says instead of "Edited …". */
+  about?: string
 ) {
   const bag = await bagOf(edit)
   const current = fileAt(bag, path)
@@ -94,18 +101,23 @@ export async function write(
     ...{ path, sha256, size: bytes.length },
     ...(isScript && { exec: true as const }),
   }
-  const message = `${base === null ? "Added" : "Edited"} ${nameOf(path)}`
+  const message =
+    about ?? `${base === null ? "Added" : "Edited"} ${nameOf(path, content)}`
   return push(edit, [{ op: "put", ...file }], message)
 }
 
 /** What the history calls the thing at a path. */
-function nameOf(path: string) {
+function nameOf(path: string, content: string) {
   const parsed = parseBagPath(path)
   if (parsed?.kind === "skill" && parsed.rest === "SKILL.md") {
     return `the skill ${parsed.name}`
   }
   if (parsed?.kind === "mcp") return `the MCP server ${parsed.name}`
   if (parsed?.kind === "hook") return `the hook ${parsed.name}`
+  if (parsed?.kind === "plugin") {
+    const plugin = readPlugin(content)
+    if (plugin) return `the plugin ${pluginId(plugin)}`
+  }
   return path
 }
 
@@ -138,6 +150,8 @@ function checkedText(bag: Bag, path: string, text: string, isNew: boolean) {
       return checkedServer(bag, path, text, isNew ? name : null)
     case "hook":
       return checkedHook(text, name)
+    case "plugin":
+      return checkedPlugin(text, path)
     case "instructions":
       if (name !== SHARED_INSTRUCTIONS && !AGENTS.some((id) => id === name)) {
         throw new EditRefused("No agent that we know reads this file.")
@@ -208,6 +222,42 @@ function checkedHook(text: string, name: string) {
   return canonicalJson(data)
 }
 
+function checkedPlugin(text: string, path: string) {
+  const json = jsonOf(text)
+  const { success, data } = PluginInput.safeParse(json)
+  if (!success) {
+    const { source } = Object(json) as { source?: unknown }
+    throw new EditRefused(
+      PluginSource.safeParse(source).success
+        ? "A plugin needs a name, on or off, and agents that take its kind."
+        : "A plugin has to come from a public address: a GitHub repository, a git address with https and no login in it, or an npm package on one version."
+    )
+  }
+  if (pluginPath(data) !== path) {
+    throw new EditRefused(
+      "The name of a plugin cannot be changed. Remove it and add the other one."
+    )
+  }
+  return canonicalJson(data)
+}
+
+/** Switches a plugin on or off for all agents that it is for. */
+export async function switchPlugin(
+  edit: Edit,
+  { path, on }: { path: string; on: boolean }
+) {
+  const { accountId, bagId } = edit
+  const file = await bagView.file(accountId, bagId, path, { whole: true })
+  const plugin = file.status === "text" ? readPlugin(file.text) : undefined
+  if (!plugin || file.status !== "text") throw notThere()
+  const text = canonicalJson({ ...plugin, enabled: on })
+  return write(
+    edit,
+    { path, text, base: file.sha256 },
+    `Switched ${on ? "on" : "off"} the plugin ${pluginId(plugin)}`
+  )
+}
+
 /** Takes one file out of an item that has more of them. */
 export async function removeFile(edit: Edit, path: string) {
   const bag = await bagOf(edit)
@@ -232,9 +282,11 @@ export async function removeItem(edit: Edit, id: string) {
       ? `the skill ${item.title}`
       : item.kind === "mcp"
         ? `the MCP server ${item.title}`
-        : item.kind === "hooks" && paths.length === 1
-          ? `the hook ${item.title}`
-          : id
+        : item.kind === "plugins"
+          ? `the plugin ${item.title}`
+          : item.kind === "hooks" && paths.length === 1
+            ? `the hook ${item.title}`
+            : id
   const changes = paths.map((path) => ({ path, op: "delete" as const }))
   return push(edit, changes, `Removed ${what}`)
 }

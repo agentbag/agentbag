@@ -1,4 +1,7 @@
+import { generateKeyPairSync } from "node:crypto"
 import { afterEach, expect, test, vi } from "vitest"
+import { checkSignature } from "../bot-testing"
+import { settings } from "../settings"
 import type { RepositoryFolder } from "./address"
 import { GitHubError, readRepository } from "./github"
 import { archiveOf, COMMIT, streamOf } from "./testing"
@@ -39,6 +42,40 @@ test("only GitHub's archive host is asked, once, with nothing about anybody", as
   expect(options?.redirect).toBe("manual")
   expect(options?.signal).toBeInstanceOf(AbortSignal)
   expect([...new Headers(options?.headers).keys()]).toEqual(["user-agent"])
+})
+
+test("with a signing key the request is signed", async () => {
+  const { privateKey } = generateKeyPairSync("ed25519")
+  const der = privateKey.export({ format: "der", type: "pkcs8" })
+  vi.stubEnv("BOT_SIGNING_KEY", der.toString("base64"))
+  settings.botSigningKey = privateKey
+  try {
+    answer(200, await archiveOf([SKILL]))
+    await readRepository(FOLDER, () => true)
+    const [url, options] = fetched.mock.calls[0] ?? []
+    const headers = Object.fromEntries(new Headers(options?.headers))
+    const { signatureAgent } = await checkSignature({
+      url: String(url),
+      headers,
+    })
+    expect(signatureAgent?.uri).toBe(settings.origin)
+  } finally {
+    vi.unstubAllEnvs()
+    settings.botSigningKey = null
+  }
+})
+
+test("a signing key that cannot be read does not stop the request", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {})
+  vi.stubEnv("BOT_SIGNING_KEY", "broken")
+  answer(200, await archiveOf([SKILL]))
+  const { commit } = await readRepository(FOLDER, () => true)
+  vi.unstubAllEnvs()
+  expect(commit).toBe(COMMIT)
+  const headers = new Headers(fetched.mock.calls[0]?.[1]?.headers)
+  expect([...headers.keys()]).toEqual(["user-agent"])
+  expect(log).toHaveBeenCalledTimes(1)
+  log.mockRestore()
 })
 
 test("without a ref it is the main branch", async () => {

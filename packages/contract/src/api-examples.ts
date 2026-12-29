@@ -24,7 +24,8 @@ const machine = {
   bagId,
   readOnly: false,
   agentsOff: ["codex"],
-  partsOff: ["memory"],
+  partsOff: ["memory", "plugins"],
+  parts: ["skills", "instructions", "mcp", "hooks", "memory", "plugins"],
 }
 const bag = {
   id: bagId,

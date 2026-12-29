@@ -57,6 +57,7 @@ export type BagPathKind =
   | "hook"
   | "hook-script"
   | "memory"
+  | "plugin"
 
 export type BagPath = { kind: BagPathKind; name: string; rest: string }
 
@@ -80,6 +81,7 @@ export function parseBagPath(path: string): BagPath | null {
   if (root === "instructions") return fileItem("instructions", second, ".md")
   if (root === "mcp") return fileItem("mcp", second, ".json")
   if (root === "hooks") return fileItem("hook", second, ".json")
+  if (root === "plugins") return fileItem("plugin", second, ".json")
   return null
 }
 

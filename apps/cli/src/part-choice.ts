@@ -17,7 +17,7 @@ import {
   takeOut,
 } from "./agent-choice.ts"
 import type { Io } from "./io.ts"
-import { type Note, partsOffIn } from "./state.ts"
+import { type Config, type Note, partsOffIn } from "./state.ts"
 import type { Machine } from "./sync.ts"
 
 /** Keeps the choice for the next runs and for the rest of this one. */
@@ -26,6 +26,7 @@ export function setPartsOff(
   partsOff: string[]
 ): void {
   config.partsOff = place.partsOff = partsOff
+  config.knownParts = [...BAG_PARTS]
   // What a tool from before the parts goes by.
   if (config.consent) config.consent.memory = !partsOff.includes("memory")
 }
@@ -56,7 +57,7 @@ export async function followParts(
       const others = before.filter((each) => each !== part)
       if (isOff) await keepLocal(machine, part, others)
       setPartsOff(machine, isOff ? others : [...others, part])
-      if (part === "memory") config.isMemoryAsked = true
+      noteAsked(config, part)
       // Before the first file is removed: no later run may take that for
       // deletes.
       await place.state.saveConfig(config)
@@ -119,6 +120,20 @@ export function reportParts({ place }: Pick<Machine, "place">): PartReport[] {
     part,
     state: place.partsOff.includes(part) ? "off" : "synced",
   }))
+}
+
+/** The user has chosen it, so setup does not ask about it any more. */
+export function noteAsked(config: Config, part: BagPart): void {
+  if (part === "memory") config.isMemoryAsked = true
+  if (part === "plugins") config.isPluginsAsked = true
+}
+
+/** What a yes to plugins means, before anything of it is sent or written. */
+export function explainPlugins(io: Io): void {
+  io.out(
+    "Plugins are other people's programs. Your bag can hold the list of those you use: their names and where they come from, not their files. Your agents then download and run them on this machine by themselves, also ones that you add on another machine or on the website."
+  )
+  io.out(`You can switch it off at any time: ${CLI_NAME} parts off plugins`)
 }
 
 /** What a yes to memory means, before anything of it is sent. */

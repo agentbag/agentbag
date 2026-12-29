@@ -17,6 +17,7 @@ import { Route as DeviceRouteImport } from './routes/device'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SiteDotwebmanifestRouteImport } from './routes/site[.]webmanifest'
+import { Route as DotwellKnownHttpMessageSignaturesDirectoryRouteImport } from './routes/[.]well-known/http-message-signatures-directory'
 import { Route as AppBagRouteImport } from './routes/_app/bag'
 import { Route as AppMachinesRouteImport } from './routes/_app/machines'
 import { Route as AppPublicPageRouteImport } from './routes/_app/public-page'
@@ -26,6 +27,7 @@ import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-pass
 import { Route as AuthSetPasswordRouteImport } from './routes/_auth/set-password'
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
+import { Route as ApiMcpPictureRouteImport } from './routes/api/mcp-picture'
 import { Route as AppBagMcpRouteImport } from './routes/_app/bag_.mcp'
 import { Route as AppBagPacksRouteImport } from './routes/_app/bag_.packs'
 import { Route as AppBagSkillsRouteImport } from './routes/_app/bag_.skills'
@@ -70,6 +72,12 @@ const SiteDotwebmanifestRoute = SiteDotwebmanifestRouteImport.update({
   path: '/site.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownHttpMessageSignaturesDirectoryRoute =
+  DotwellKnownHttpMessageSignaturesDirectoryRouteImport.update({
+    id: '/.well-known/http-message-signatures-directory',
+    path: '/.well-known/http-message-signatures-directory',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppBagRoute = AppBagRouteImport.update({
   id: '/bag',
   path: '/bag',
@@ -115,6 +123,11 @@ const AuthSignUpRoute = AuthSignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => AuthRoute,
 } as any)
+const ApiMcpPictureRoute = ApiMcpPictureRouteImport.update({
+  id: '/api/mcp-picture',
+  path: '/api/mcp-picture',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppBagMcpRoute = AppBagMcpRouteImport.update({
   id: '/bag_/mcp',
   path: '/bag/mcp',
@@ -148,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/healthz': typeof HealthzRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
+  '/.well-known/http-message-signatures-directory': typeof DotwellKnownHttpMessageSignaturesDirectoryRoute
   '/bag': typeof AppBagRoute
   '/machines': typeof AppMachinesRoute
   '/public-page': typeof AppPublicPageRoute
@@ -157,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/set-password': typeof AuthSetPasswordRoute
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
+  '/api/mcp-picture': typeof ApiMcpPictureRoute
   '/bag/mcp': typeof AppBagMcpRoute
   '/bag/packs': typeof AppBagPacksRoute
   '/bag/skills': typeof AppBagSkillsRoute
@@ -170,6 +185,7 @@ export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
+  '/.well-known/http-message-signatures-directory': typeof DotwellKnownHttpMessageSignaturesDirectoryRoute
   '/bag': typeof AppBagRoute
   '/machines': typeof AppMachinesRoute
   '/public-page': typeof AppPublicPageRoute
@@ -179,6 +195,7 @@ export interface FileRoutesByTo {
   '/set-password': typeof AuthSetPasswordRoute
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
+  '/api/mcp-picture': typeof ApiMcpPictureRoute
   '/bag/mcp': typeof AppBagMcpRoute
   '/bag/packs': typeof AppBagPacksRoute
   '/bag/skills': typeof AppBagSkillsRoute
@@ -195,6 +212,7 @@ export interface FileRoutesById {
   '/healthz': typeof HealthzRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
+  '/.well-known/http-message-signatures-directory': typeof DotwellKnownHttpMessageSignaturesDirectoryRoute
   '/_app/bag': typeof AppBagRoute
   '/_app/machines': typeof AppMachinesRoute
   '/_app/public-page': typeof AppPublicPageRoute
@@ -204,6 +222,7 @@ export interface FileRoutesById {
   '/_auth/set-password': typeof AuthSetPasswordRoute
   '/_auth/sign-in': typeof AuthSignInRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
+  '/api/mcp-picture': typeof ApiMcpPictureRoute
   '/_app/bag_/mcp': typeof AppBagMcpRoute
   '/_app/bag_/packs': typeof AppBagPacksRoute
   '/_app/bag_/skills': typeof AppBagSkillsRoute
@@ -219,6 +238,7 @@ export interface FileRouteTypes {
     | '/healthz'
     | '/robots.txt'
     | '/site.webmanifest'
+    | '/.well-known/http-message-signatures-directory'
     | '/bag'
     | '/machines'
     | '/public-page'
@@ -228,6 +248,7 @@ export interface FileRouteTypes {
     | '/set-password'
     | '/sign-in'
     | '/sign-up'
+    | '/api/mcp-picture'
     | '/bag/mcp'
     | '/bag/packs'
     | '/bag/skills'
@@ -241,6 +262,7 @@ export interface FileRouteTypes {
     | '/healthz'
     | '/robots.txt'
     | '/site.webmanifest'
+    | '/.well-known/http-message-signatures-directory'
     | '/bag'
     | '/machines'
     | '/public-page'
@@ -250,6 +272,7 @@ export interface FileRouteTypes {
     | '/set-password'
     | '/sign-in'
     | '/sign-up'
+    | '/api/mcp-picture'
     | '/bag/mcp'
     | '/bag/packs'
     | '/bag/skills'
@@ -265,6 +288,7 @@ export interface FileRouteTypes {
     | '/healthz'
     | '/robots.txt'
     | '/site.webmanifest'
+    | '/.well-known/http-message-signatures-directory'
     | '/_app/bag'
     | '/_app/machines'
     | '/_app/public-page'
@@ -274,6 +298,7 @@ export interface FileRouteTypes {
     | '/_auth/set-password'
     | '/_auth/sign-in'
     | '/_auth/sign-up'
+    | '/api/mcp-picture'
     | '/_app/bag_/mcp'
     | '/_app/bag_/packs'
     | '/_app/bag_/skills'
@@ -290,6 +315,8 @@ export interface RootRouteChildren {
   HealthzRoute: typeof HealthzRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SiteDotwebmanifestRoute: typeof SiteDotwebmanifestRoute
+  DotwellKnownHttpMessageSignaturesDirectoryRoute: typeof DotwellKnownHttpMessageSignaturesDirectoryRoute
+  ApiMcpPictureRoute: typeof ApiMcpPictureRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
@@ -350,6 +377,13 @@ declare module '@tanstack/react-router' {
       path: '/site.webmanifest'
       fullPath: '/site.webmanifest'
       preLoaderRoute: typeof SiteDotwebmanifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/http-message-signatures-directory': {
+      id: '/.well-known/http-message-signatures-directory'
+      path: '/.well-known/http-message-signatures-directory'
+      fullPath: '/.well-known/http-message-signatures-directory'
+      preLoaderRoute: typeof DotwellKnownHttpMessageSignaturesDirectoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/bag': {
@@ -414,6 +448,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-up'
       preLoaderRoute: typeof AuthSignUpRouteImport
       parentRoute: typeof AuthRoute
+    }
+    '/api/mcp-picture': {
+      id: '/api/mcp-picture'
+      path: '/api/mcp-picture'
+      fullPath: '/api/mcp-picture'
+      preLoaderRoute: typeof ApiMcpPictureRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/bag_/mcp': {
       id: '/_app/bag_/mcp'
@@ -502,6 +543,9 @@ const rootRouteChildren: RootRouteChildren = {
   HealthzRoute: HealthzRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SiteDotwebmanifestRoute: SiteDotwebmanifestRoute,
+  DotwellKnownHttpMessageSignaturesDirectoryRoute:
+    DotwellKnownHttpMessageSignaturesDirectoryRoute,
+  ApiMcpPictureRoute: ApiMcpPictureRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
 }

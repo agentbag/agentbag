@@ -1,4 +1,5 @@
 import { CLI_NAME, DEFAULT_LIMITS } from "@agentbag/contract"
+import { headersSignedByEnvironment } from "../bot-signature.ts"
 import { checkFolder, type RepositoryFolder } from "./address.ts"
 import {
   type ArchiveEntry,
@@ -62,14 +63,15 @@ export async function readRepository(
   if (!checked) throw new GitHubError("not_found")
   const { owner, repo, ref } = checked
   try {
-    const response = await fetch(
-      `${HOST}/${owner}/${repo}/tar.gz/${ref ?? "HEAD"}`,
-      {
-        redirect: "manual",
-        signal: AbortSignal.timeout(seconds * 1000),
-        headers: { "user-agent": CLI_NAME },
-      }
-    )
+    const address = `${HOST}/${owner}/${repo}/tar.gz/${ref ?? "HEAD"}`
+    const response = await fetch(address, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(seconds * 1000),
+      headers: {
+        "user-agent": CLI_NAME,
+        ...headersSignedByEnvironment(new URL(address)),
+      },
+    })
     if (response.status !== 200 || !response.body) {
       await response.body?.cancel()
       const isMissing = response.status === 404

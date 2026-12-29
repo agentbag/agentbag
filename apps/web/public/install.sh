@@ -21,8 +21,8 @@
 set -eu
 
 # >>> pins, updated with each release
-PINNED_VERSION='0.1.1'
-PINNED_INTEGRITY='sha512-RfGpPbrZMeTcsLgCmXCShHaxfLXkBH8wZAM+SEP+WCib9jhiJJmxOAUZ+aGdqHUoEFQuqn/GIfj8b8Sc4RmQoQ=='
+PINNED_VERSION='0.2.0'
+PINNED_INTEGRITY='sha512-ou+yzgVjMCKwDbNr0hSlNRYrOYftnDEPpKnttvc63BIZPv1f8A7LcHSN6EoV2fuSeupXEeJ85ECYruxZp8gfEw=='
 NODE_VERSION='26.15.1'
 node_sha256() {
   case $1 in

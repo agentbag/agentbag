@@ -104,7 +104,10 @@ export async function store(
     await assertWritableBag(tx, accountId, bagId)
     if ((await stampBlobs(accountId, [hash], tx)).size > 0) return
     const { maxAccountBytes } = await limitsFor(accountId, tx)
-    if ((await storedBytes(accountId, tx)) + bytes.length > maxAccountBytes) {
+    if (
+      maxAccountBytes !== null &&
+      (await storedBytes(accountId, tx)) + bytes.length > maxAccountBytes
+    ) {
       throw storageFull()
     }
     await tx

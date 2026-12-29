@@ -1,4 +1,9 @@
-import { AGENTS, BAG_PARTS } from "@agentbag/contract"
+import {
+  AGENTS,
+  BAG_PARTS,
+  type BagPart,
+  FIRST_PARTS,
+} from "@agentbag/contract"
 import { followAgents } from "./agent-choice.ts"
 import { detectAgents } from "./home.ts"
 import { followParts } from "./part-choice.ts"
@@ -13,7 +18,7 @@ export type Choice = {
   isOwn: boolean
 }
 
-type Row = Omit<Choice, "isOwn"> & { id: string }
+type Row = Omit<Choice, "isOwn"> & { id: string; unknown: BagPart[] }
 
 /**
  * What the user chose about this machine. The server says it, unless what it
@@ -23,22 +28,34 @@ type Row = Omit<Choice, "isOwn"> & { id: string }
 export async function choiceOf(machine: Machine): Promise<Choice> {
   const { config, client } = machine
   const row = rowIn(await client.me())
-  const { agentsOff, partsOff } = row
+  const { agentsOff, partsOff, unknown } = row
   if (isAsHere(config, row) || !(await isServerBehind(machine, row)))
     return { agentsOff, partsOff, isOwn: false }
   return {
     agentsOff: agentsOff && config.off,
-    partsOff: partsOff && [...partsOffIn(config)],
+    partsOff: partsOff && [...new Set([...partsOffIn(config), ...unknown])],
     isOwn: true,
   }
 }
 
 type Me = Awaited<ReturnType<Machine["client"]["me"]>>
 
-const rowIn = ({ machine: { id, agentsOff, partsOff } }: Me): Row => ({
-  id,
-  agentsOff,
-  partsOff,
+/** What the server's answer says is off, for every part this tool knows. */
+export function choiceIn({ agentsOff, partsOff, parts }: Me["machine"]) {
+  const known: readonly string[] = parts ?? FIRST_PARTS
+  const unknown = BAG_PARTS.filter((part) => !known.includes(part))
+  return {
+    agentsOff,
+    // An older server cannot say it of a later part. Without this the part
+    // would count as switched on.
+    partsOff: partsOff && [...new Set([...partsOff, ...unknown])],
+    unknown,
+  }
+}
+
+const rowIn = ({ machine }: Me): Row => ({
+  id: machine.id,
+  ...choiceIn(machine),
 })
 
 function isAsHere(config: Config, { agentsOff, partsOff }: Row): boolean {
@@ -89,7 +106,7 @@ export async function tellChoice({
   config,
   client,
 }: Machine): Promise<void> {
-  const { id, agentsOff, partsOff } = rowIn(await client.me())
+  const { id, agentsOff, partsOff, unknown } = rowIn(await client.me())
   const agents = await detectAgents(place.home)
   for (const agent of agents) {
     const on = !config.off.includes(agent)
@@ -97,6 +114,7 @@ export async function tellChoice({
       await client.updateMachine({ agents, agentChoice: { agent, on } })
   }
   for (const part of BAG_PARTS) {
+    if (unknown.includes(part)) continue
     const on = !partsOffIn(config).includes(part)
     if (partsOff?.includes(part) === on)
       await client.updateMachine({ partChoice: { part, on } })

@@ -1,9 +1,5 @@
 import * as fs from "node:fs/promises"
-import {
-  BAG_HOOKS_PLACEHOLDER,
-  BAG_PARTS,
-  type BagPart,
-} from "@agentbag/contract"
+import { BAG_HOOKS_PLACEHOLDER, type BagPart } from "@agentbag/contract"
 import { describe, expect, test } from "vitest"
 import { FakeServer } from "./fake-server.ts"
 import { Machine, skill } from "./machine.ts"
@@ -14,8 +10,11 @@ const QUESTION = "Keep Claude Code's memory"
 /** Text that must never leave the machine without a yes. */
 const PRIVATE = "PRIVATE"
 
+/** Memory and plugins are off until a yes, and have tests of their own. */
+type TestedPart = Exclude<BagPart, "memory" | "plugins">
+
 /** What the user has before AgentBag comes, for each part. */
-const OWN: Record<Exclude<BagPart, "memory">, Record<string, string>> = {
+const OWN: Record<TestedPart, Record<string, string>> = {
   skills: {
     ".claude/skills/own/SKILL.md": skill("own", "own"),
     ".agents/skills/own/SKILL.md": skill("own", "own"),
@@ -42,7 +41,7 @@ const FROM_BAG = {
   "hooks/scripts/hello.mjs": "console.log(1)\n",
 }
 /** Where each part shows on a machine with Claude Code and Codex. */
-const SIGNS: Record<Exclude<BagPart, "memory">, [string, string][]> = {
+const SIGNS: Record<TestedPart, [string, string][]> = {
   skills: [
     [".claude/skills/review/SKILL.md", "bag"],
     [".agents/skills/review/SKILL.md", "bag"],
@@ -61,7 +60,7 @@ const SIGNS: Record<Exclude<BagPart, "memory">, [string, string][]> = {
     [".agentbag/hooks/scripts/hello.mjs", "console.log"],
   ],
 }
-const PARTS = BAG_PARTS.filter((part) => part !== "memory")
+const PARTS = Object.keys(OWN) as TestedPart[]
 
 async function shows(machine: Machine, part: keyof typeof SIGNS) {
   const found = []
@@ -516,7 +515,7 @@ describe("other versions", () => {
     await a.write(`${folder}/MEMORY.md`, "Two facts.\n")
     await a.ok("sync")
     expect(received(server)).toContain("Two facts.\n")
-    expect([...server.machines.values()][0]?.partsOff).toEqual([])
+    expect([...server.machines.values()][0]?.partsOff).toEqual(["plugins"])
   })
 
   test("the consent of an older tool still holds after an update", async () => {
@@ -533,6 +532,7 @@ describe("other versions", () => {
     a.answer = "y"
     expect(await a.ok("setup")).not.toContain(QUESTION)
     expect(await a.read(`${folder}/MEMORY.md`)).toBe("A fact.\n")
+    // The same yes was the answer about plugins.
     expect([...server.machines.values()][0]?.partsOff).toEqual([])
   })
 
@@ -549,7 +549,10 @@ describe("choices that meet something unfinished", () => {
   test("a yes to memory from an older tool does not undo the no that is typed", async () => {
     const { server, a } = await olderYes()
     await a.ok("parts", "off", "memory")
-    expect([...server.machines.values()][0]?.partsOff).toEqual(["memory"])
+    expect([...server.machines.values()][0]?.partsOff).toEqual([
+      "plugins",
+      "memory",
+    ])
     expect(await a.ok("parts")).toMatch(/^memory: off$/m)
     expect(received(server)).not.toContain("Two facts.\n")
   })
@@ -558,7 +561,7 @@ describe("choices that meet something unfinished", () => {
     const { server, a } = await olderYes()
     a.answer = ""
     await a.ok("parts", "on", "skills")
-    expect([...server.machines.values()][0]?.partsOff).toEqual([])
+    expect([...server.machines.values()][0]?.partsOff).toEqual(["plugins"])
     expect(received(server)).toContain("Two facts.\n")
   })
 

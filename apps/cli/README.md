@@ -23,6 +23,7 @@ irm https://agentbag.dev/install.ps1 | iex          # Windows, in PowerShell
 
 - The agents' own folders for personal skills, instructions, MCP servers and hooks, such as `~/.claude`, `~/.codex` and `~/.agents/skills`. The full list for each agent is on [agentbag.dev/docs/install](https://agentbag.dev/docs/install).
 - Claude Code's memory files only after a yes: `setup` asks for it by itself, or you give `--memory`.
+- The list of your plugins only after a yes of its own, or with `--plugins`: names and public sources, never a plugin's files. It is written into the settings of Claude Code, Copilot CLI, Factory Droid and OpenCode, and the agent downloads the plugins itself. No plugin has been confirmed inside an agent yet.
 - The record of a session, for its skills, only if you turn on `agentbag skill-updates` (off by default). Your own agent then reads an excerpt.
 - Not your projects, and never your login of Claude, Codex or Copilot.
 

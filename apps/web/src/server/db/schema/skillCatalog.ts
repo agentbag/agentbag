@@ -1,5 +1,6 @@
 import type { Manifest } from "@agentbag/contract"
 import { integer, jsonb, pgTable, text, unique } from "drizzle-orm/pg-core"
+import type { SkillCategory } from "../../../lib/skill-categories.ts"
 import { bytea, createdAt, id, updatedAt } from "./columns.ts"
 
 /** Where a skill in a bag was copied from. */
@@ -33,6 +34,11 @@ export const catalogSkill = pgTable(
     commit: text("commit").notNull(),
     author: text("author").notNull(),
     licence: text("licence").notNull(),
+    /** One of ours. "other" until the publisher ran after the update. */
+    category: text("category")
+      .$type<SkillCategory>()
+      .notNull()
+      .default("other"),
     name: text("name").notNull(),
     description: text("description").notNull(),
     manifest: jsonb("manifest").$type<Manifest>().notNull(),

@@ -143,6 +143,11 @@ const Machine = z.object({
    * `partChoice` either.
    */
   partsOff: z.array(z.string()).optional(),
+  /**
+   * The parts that this server knows. One that does not send it knows
+   * `FIRST_PARTS`. It refuses a choice about any other part.
+   */
+  parts: z.array(z.string()).optional(),
 })
 
 const Bag = z.object({
@@ -260,7 +265,11 @@ export type MeRequest = z.infer<typeof MeRequest>
 
 export const MeResponse = z.object({
   account: Account,
-  /** Known values: `PLANS`. */
+  /**
+   * Known values: `PLANS`. An account on Max is told as "pro", which older tools
+   * know: they switch skill updates off for a plan they have never heard of. All
+   * that differs is in `limits`.
+   */
   plan: z.string(),
   limits: z.object({
     maxFileBytes: Limit,

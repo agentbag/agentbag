@@ -17,14 +17,18 @@ import {
   mergeChanges,
   type PackRef,
   PLAN_LIMITS,
+  Plugin,
+  PluginSource,
   type PushVersionRequest,
   parseBagPath,
+  pluginPath,
   type RemovePackRequest,
   type RestoreVersionRequest,
   type Tombstone,
   type VersionKind,
 } from "@agentbag/contract"
 import { and, desc, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm"
+import { z } from "zod"
 import { withoutCredentials } from "@/lib/server-form"
 import { type Database, db, type Transaction } from "../db"
 import {
@@ -205,7 +209,7 @@ export function push(
           ? undefined
           : await versionOf(tx, accountId, bagId, baseSeq)
       const measured = await withStoredSizes(tx, accountId, changes)
-      await refuseCredentials(tx, accountId, measured)
+      await refuseContents(tx, accountId, measured)
       const releases = await releasesOf(accountId, head.packs, tx)
       const { manifest, conflicts, changed } = mergeChanges({
         base: base?.manifest ?? {},
@@ -475,8 +479,10 @@ async function change(
     let bytes = 0
     if ("version" in made) {
       const { maxAccountBytes } = await limitsFor(accountId, tx)
-      const most = maxAccountBytes * (made.needsRoom ? 1 : HARD_STOP)
-      const isOver = (await storedBytes(accountId, tx)) > most
+      const isOver =
+        maxAccountBytes !== null &&
+        (await storedBytes(accountId, tx)) >
+          maxAccountBytes * (made.needsRoom ? 1 : HARD_STOP)
       if (isOver && !made.freesRoom) throw storageFull()
       const windows = [
         ...(machineId ? MOST_VERSIONS : MOST_WEB_VERSIONS),
@@ -645,19 +651,23 @@ async function withStoredSizes(
 
 /**
  * Refuses MCP servers with a credential written out, which the contract's rules
- * replace by a placeholder. An upload does not say what its content is for, and
- * a short password looks like nothing on its own. Fields that these rules do
- * not know are no reason: a later tool may have written them.
+ * replace by a placeholder, and plugins that are not from a public place. An
+ * upload does not say what its content is for, and a short password looks like
+ * nothing on its own. Fields that these rules do not know are no reason: a
+ * later tool may have written them.
  */
-async function refuseCredentials(
+async function refuseContents(
   tx: Transaction,
   accountId: string,
   changes: Change[]
 ) {
-  const servers = changes.flatMap((c) =>
-    c.op === "put" && parseBagPath(c.path)?.kind === "mcp" ? [c] : []
-  )
-  if (servers.length === 0) return
+  const read = changes.flatMap((c) => {
+    const kind = c.op === "put" ? parseBagPath(c.path)?.kind : undefined
+    return c.op === "put" && (kind === "mcp" || kind === "plugin")
+      ? [{ kind, path: c.path, sha256: c.sha256 }]
+      : []
+  })
+  if (read.length === 0) return
   const rows = await tx
     .select({ sha256: blob.sha256, bytes: blob.bytes })
     .from(blob)
@@ -666,28 +676,57 @@ async function refuseCredentials(
         eq(blob.accountId, accountId),
         inArray(
           blob.sha256,
-          servers.map(({ sha256 }) => sha256)
+          read.map(({ sha256 }) => sha256)
         )
       )
     )
-  const literal = new Set(
-    rows.filter(({ bytes }) => holdsCredential(bytes)).map((row) => row.sha256)
-  )
-  const paths = servers.filter((c) => literal.has(c.sha256)).map((c) => c.path)
-  if (paths.length > 0) {
+  const contents = new Map(rows.map((row) => [row.sha256, row.bytes]))
+  const pathsWith = (
+    kind: (typeof read)[number]["kind"],
+    isWrong: (bytes: Uint8Array, path: string) => boolean
+  ) =>
+    read.flatMap((each) => {
+      const bytes = contents.get(each.sha256)
+      const isOne = each.kind === kind && bytes && isWrong(bytes, each.path)
+      return isOne ? [each.path] : []
+    })
+  const literal = pathsWith("mcp", holdsCredential)
+  if (literal.length > 0) {
     const message = "An MCP server holds a credential, not a placeholder"
-    throw new ServiceError("secret_detected", message, { paths })
+    throw new ServiceError("secret_detected", message, { paths: literal })
+  }
+  const hidden = pathsWith("plugin", hasPrivateSource)
+  if (hidden.length > 0) {
+    const message = "A plugin does not come from a public address"
+    throw new ServiceError("secret_detected", message, { paths: hidden })
+  }
+  if (pathsWith("plugin", (...file) => !isPluginFile(...file)).length > 0) {
+    const message = "A plugin is not in the form of a bag"
+    throw new ServiceError("validation", message)
+  }
+}
+
+function hasPrivateSource(bytes: Uint8Array) {
+  const { data } = z.object({ source: z.unknown() }).safeParse(jsonIn(bytes))
+  return data !== undefined && !PluginSource.safeParse(data.source).success
+}
+
+/** Under another name, one plugin could be in the bag twice. */
+function isPluginFile(bytes: Uint8Array, path: string) {
+  const { data } = Plugin.safeParse(jsonIn(bytes))
+  return data !== undefined && pluginPath(data) === path
+}
+
+function jsonIn(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    return undefined
   }
 }
 
 function holdsCredential(bytes: Uint8Array) {
-  let json: unknown
-  try {
-    json = JSON.parse(new TextDecoder().decode(bytes))
-  } catch {
-    return false
-  }
-  const { data } = McpServer.safeParse(json)
+  const { data } = McpServer.safeParse(jsonIn(bytes))
   return data !== undefined && withoutCredentials(data) !== null
 }
 

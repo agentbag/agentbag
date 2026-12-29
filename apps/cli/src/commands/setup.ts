@@ -1,7 +1,9 @@
 import {
   AGENTS,
+  type BagPart,
   CLI_NAME,
   DEFAULT_ORIGIN,
+  PLUGIN_AGENTS,
   PRODUCT_NAME,
   parseBagPath,
 } from "@agentbag/contract"
@@ -12,12 +14,13 @@ import { installSelf, startsSync } from "../adapters/own-hooks.ts"
 import type { Place } from "../adapters/types.ts"
 import { addHooks, followAgents, noteAdoption } from "../agent-choice.ts"
 import { findChanges, type Scans, scanAll } from "../changes.ts"
-import { choiceOf } from "../choice.ts"
+import { choiceIn, choiceOf } from "../choice.ts"
 import { AGENT_NAMES, detectAgents } from "../home.ts"
 import { clean, type Io, UserError } from "../io.ts"
 import { open, signedIn, withLock } from "../open.ts"
 import {
   explainMemory,
+  explainPlugins,
   followParts,
   forgetLocal,
   partList,
@@ -41,6 +44,8 @@ export type SetupOptions = {
   yes?: boolean | undefined
   memory?: boolean | undefined
   "no-memory"?: boolean | undefined
+  plugins?: boolean | undefined
+  "no-plugins"?: boolean | undefined
   server?: string | undefined
 }
 
@@ -50,6 +55,8 @@ export async function setupCommand(
 ): Promise<number> {
   if (options.memory && options["no-memory"])
     throw new UserError("Use either --memory or --no-memory.")
+  if (options.plugins && options["no-plugins"])
+    throw new UserError("Use either --plugins or --no-plugins.")
   return (await withLock(io, (lock) => setup(io, options, lock))) ?? 1
 }
 
@@ -73,6 +80,13 @@ async function setup(
     credential = await signIn(io, opened, origin)
   const client = signedIn(io, { place, config, credential })
   const [me, { bags }] = await Promise.all([client.me(), client.listBags()])
+  const onServer = choiceIn(me.machine)
+  const knowsPlugins =
+    onServer.partsOff !== undefined && !onServer.unknown.includes("plugins")
+  if (options.plugins && !knowsPlugins)
+    throw new UserError(
+      "This server cannot hold plugins yet. Run setup without --plugins."
+    )
   if (me.limits.maxFileBytes)
     config.maxFileBytes = place.maxFileBytes = me.limits.maxFileBytes
 
@@ -94,7 +108,7 @@ async function setup(
   const chosen =
     config.consent && isSameAccount
       ? await choiceOf({ place, config, client, lock })
-      : me.machine
+      : onServer
 
   const consent: NonNullable<Config["consent"]> = { agents: {}, memory: false }
   for (const agent of agents) consent.agents[agent] = place.home.agents[agent]
@@ -108,10 +122,19 @@ async function setup(
   let memory = isAsked
     ? options.memory === true
     : isAgreed || !(chosen.partsOff ?? partsOffIn(config)).includes("memory")
+  let isPluginsAsked =
+    options.plugins === true || options["no-plugins"] === true
+  let plugins = isPluginsAsked
+    ? options.plugins === true
+    : knowsPlugins && chosen.partsOff?.includes("plugins") === false
   const others = (chosen.partsOff ?? partsOffIn(config)).filter(
-    (part) => part !== "memory"
+    (part) => part !== "memory" && part !== "plugins"
   )
-  const partsOff = () => (memory ? others : [...others, "memory"])
+  const partsOff = () => [
+    ...others,
+    ...(memory ? [] : ["memory"]),
+    ...(plugins ? [] : ["plugins"]),
+  ]
 
   const hasLeft = ledger.bagId === LEFT_SERVER
   const isSwitch = ledger.bagId !== null && ledger.bagId !== bag.id
@@ -120,7 +143,12 @@ async function setup(
   const replaces = isSwitch && bag.seq > 0
 
   const look = () => {
-    const preview: Place = { ...place, isSetup: true, partsOff: partsOff() }
+    const preview: Place = {
+      ...place,
+      isSetup: true,
+      partsOff: partsOff(),
+      peers: on,
+    }
     const adapters = on.map((agent) => adapterFor(preview, agent))
     return scanAll(adapters, commonSources(preview))
   }
@@ -141,27 +169,43 @@ async function setup(
     io.out(
       `Switched off here: ${offHere}. To change that: ${CLI_NAME} parts on <part>`
     )
-  const asks =
-    !options.yes && !isAsked && !config.isMemoryAsked && io.isTerminal
+  const canAsk = !options.yes && io.isTerminal
+  /** After a yes, what of this part is here. */
+  const lookAgain = async (part: BagPart, nothing: string) => {
+    scans = await look()
+    const found = new Map([...scans].filter(([id]) => partOf(id) === part))
+    io.out(found.size > 0 ? "This will sync too:" : nothing)
+    describe(io, found)
+  }
   if (!memory && on.includes("claude")) {
-    if (asks) {
+    if (canAsk && !isAsked && !config.isMemoryAsked) {
       explainMemory(io)
       const answer = await io.ask("Keep Claude Code's memory in it too? [y/N] ")
       isAsked = answer !== null
-      memory = /^(?:y|yes)$/i.test(answer?.trim() ?? "")
-      if (memory) {
-        scans = await look()
-        const isMemory = ([id]: [string, unknown]) => partOf(id) === "memory"
-        const found = new Map([...scans].filter(isMemory))
-        io.out(
-          found.size > 0
-            ? "This will sync too:"
-            : "No project here has any yet. It will sync once there is some."
+      memory = isYes(answer)
+      if (memory)
+        await lookAgain(
+          "memory",
+          "No project here has any yet. It will sync once there is some."
         )
-        describe(io, found)
-      }
     } else
       io.out("Claude Code's memory stays here. Add --memory to sync it too.")
+  }
+  if (
+    !plugins &&
+    knowsPlugins &&
+    PLUGIN_AGENTS.some((agent) => on.includes(agent))
+  ) {
+    if (canAsk && !isPluginsAsked && !config.isPluginsAsked) {
+      explainPlugins(io)
+      const answer = await io.ask("Keep your plugins in sync too? [y/N] ")
+      isPluginsAsked = answer !== null
+      plugins = isYes(answer)
+      if (plugins) await lookAgain("plugins", "No agent here has any yet.")
+    } else
+      io.out(
+        "Plugins stay as they are here. Add --plugins to sync the list of them too."
+      )
   }
   if (replaces)
     io.out(
@@ -192,7 +236,9 @@ async function setup(
     // What the website says is off is not sent to the old bag either. Nothing
     // is sent to a server that was left.
     const partsToFollow = chosen.partsOff?.filter(
-      (part) => part !== "memory" || !(hasLeft ? memory : isAgreed)
+      (part) =>
+        !(part === "memory" && (hasLeft ? memory : isAgreed)) &&
+        !(part === "plugins" && hasLeft && plugins)
     )
     const machine = { place, config, client, lock }
     problems.push(...(await followParts(machine, partsToFollow)))
@@ -203,10 +249,15 @@ async function setup(
   config.bag = { id: bag.id, name: bag.name, slug: bag.slug }
   config.off = off
   if (isAsked) config.isMemoryAsked = true
-  if (me.machine.partsOff) {
-    if (me.machine.partsOff.includes("memory") === memory)
+  if (isPluginsAsked) config.isPluginsAsked = true
+  if (onServer.partsOff) {
+    if (onServer.partsOff.includes("memory") === memory)
       await client.updateMachine({
         partChoice: { part: "memory", on: memory },
+      })
+    if (knowsPlugins && onServer.partsOff.includes("plugins") === plugins)
+      await client.updateMachine({
+        partChoice: { part: "plugins", on: plugins },
       })
     setPartsOff({ place, config }, partsOff())
   } else {
@@ -274,7 +325,11 @@ const KINDS = [
   ["hook", "hooks"],
   ["hook-script", "hook scripts"],
   ["memory", "memory"],
+  ["plugin", "plugins"],
 ] as const
+
+const isYes = (answer: string | null) =>
+  /^(?:y|yes)$/i.test(answer?.trim() ?? "")
 
 function describe(io: Io, scans: Scans): void {
   for (const { source, scan } of scans.values()) {
@@ -285,9 +340,11 @@ function describe(io: Io, scans: Scans): void {
       for (const { path, key } of found) {
         const known = parseBagPath(path)
         if (known?.kind !== kind) continue
-        const isMcp = kind === "mcp" && key !== undefined
+        // The agent's own name for it, and not the one of its file.
+        const isNamed =
+          (kind === "mcp" || kind === "plugin") && key !== undefined
         names.add(
-          isMcp ? key : kind === "hook-script" ? known.rest : known.name
+          isNamed ? key : kind === "hook-script" ? known.rest : known.name
         )
       }
       if (names.size === 0) return []

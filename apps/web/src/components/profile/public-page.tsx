@@ -250,8 +250,8 @@ function Visible({ bagId }: { bagId: string | null }) {
         </FramePanel>
       )}
       <FramePanel className="text-muted-foreground text-sm">
-        Never shown: instructions, hooks, memory, the commands and variables of
-        MCP servers, and what is in your files.
+        Never shown: instructions, hooks, memory, plugins, the commands and
+        variables of MCP servers, and what is in your files.
       </FramePanel>
     </Section>
   )

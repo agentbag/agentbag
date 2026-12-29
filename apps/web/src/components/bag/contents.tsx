@@ -1,18 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { Button } from "@workspace/ui/components/button"
 import { Skeleton } from "@workspace/ui/components/skeleton"
-import {
-  BookOpenIcon,
-  BrainIcon,
-  ChevronRightIcon,
-  FileIcon,
-  FileTextIcon,
-  FileWarningIcon,
-  LaptopIcon,
-  type LucideIcon,
-  PlugIcon,
-  ZapIcon,
-} from "lucide-react"
+import { ChevronRightIcon, FileWarningIcon, LaptopIcon } from "lucide-react"
+import { useState } from "react"
+import { ButtonLink } from "@/components/button-link"
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import { Badge } from "@/components/reui/badge"
 import { FramePanel } from "@/components/reui/frame"
@@ -21,92 +13,152 @@ import { formatDateTime, formatSystem } from "@/lib/format"
 import { onIntent } from "@/lib/on-intent"
 import type { Group, Item } from "@/server/services/bagContents"
 import type { BagScreen } from "@/server/services/bagView"
+import { GROUPS, type ShownGroup, shownGroups } from "./groups"
 import { Facts } from "./parts"
 import { firstFile, readFileAhead } from "./read-ahead"
+import { SectionBar } from "./section-bar"
 import { plural } from "./text"
 
-export const GROUPS: Record<
-  Group["kind"],
-  { title: string; description: string; icon: LucideIcon }
-> = {
-  skills: {
-    title: "Skills",
-    description: "What your agents know how to do.",
-    icon: BookOpenIcon,
-  },
-  instructions: {
-    title: "Instructions",
-    description: "What your agents read before they start.",
-    icon: FileTextIcon,
-  },
-  mcp: {
-    title: "MCP servers",
-    description: "Tools your agents can use.",
-    icon: PlugIcon,
-  },
-  hooks: {
-    title: "Hooks",
-    description: "Commands that run by themselves.",
-    icon: ZapIcon,
-  },
-  memory: {
-    title: "Memory",
-    description: "What your agents noted, project by project.",
-    icon: BrainIcon,
-  },
-  other: {
-    title: "Other files",
-    description: "Files of a kind this page does not know.",
-    icon: FileIcon,
-  },
-}
-
-export function Contents({ screen }: { screen: BagScreen }) {
+export function Contents({
+  screen,
+  section,
+}: {
+  screen: BagScreen
+  /** The part from the page's address. Without one, the start of each. */
+  section: Group["kind"] | undefined
+}) {
+  const { groups, machines, skipped } = screen
+  // Another part starts without the words that narrowed the one before.
+  const [filter, setFilter] = useState({ section, text: "" })
+  if (filter.section !== section) setFilter({ section, text: "" })
+  const text = filter.section === section ? filter.text : ""
+  const shown = shownGroups(groups, { section, text })
+  const isAll = section === undefined && text.trim() === ""
   return (
     <>
-      {screen.skipped.length > 0 && (
-        <Skipped files={screen.skipped} count={screen.skippedCount} />
+      {skipped.length > 0 && (
+        <Skipped files={skipped} count={screen.skippedCount} />
       )}
-      {screen.groups.length === 0 && (
+      {(groups.length > 0 || section) && (
+        <SectionBar
+          groups={groups}
+          section={section}
+          text={text}
+          onText={(text) => setFilter({ section, text })}
+        />
+      )}
+      {groups.length === 0 && !section && (
         <Section title={<h2>Contents</h2>} description="What this bag holds.">
           <FramePanel className="text-muted-foreground">
             This bag is empty. What your machines sync appears here.
           </FramePanel>
         </Section>
       )}
-      {screen.groups.map(({ kind, items, total }) => {
-        const { title, description, icon: Icon } = GROUPS[kind]
-        return (
-          <Section
-            key={kind}
-            title={
-              <>
-                <h2>{title}</h2>
-                <Badge variant="outline" className="tabular-nums">
-                  {total.toLocaleString("en")}
-                </Badge>
-              </>
-            }
-            description={description}
-          >
-            {items.map((item) => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                bagId={screen.bag.id}
-                icon={<Icon />}
-              />
-            ))}
-            {total > items.length && (
-              <FramePanel className="text-muted-foreground">
-                and {(total - items.length).toLocaleString("en")} more
-              </FramePanel>
-            )}
-          </Section>
-        )
-      })}
-      {screen.machines.length > 0 && <Machines machines={screen.machines} />}
+      {shown.length === 0 && (groups.length > 0 || section) && (
+        <NothingShown
+          section={section}
+          text={text}
+          onClear={() => setFilter({ section, text: "" })}
+        />
+      )}
+      {shown.map((group) => (
+        <Part
+          key={group.kind}
+          group={group}
+          bagId={screen.bag.id}
+          isStart={isAll}
+          isNarrow={text.trim() !== ""}
+        />
+      ))}
+      {isAll && machines.length > 0 && <Machines machines={machines} />}
     </>
+  )
+}
+
+/** One part of the bag with the items of it that are shown. */
+function Part({
+  group: { kind, items, total, shown },
+  bagId,
+  isStart,
+  isNarrow,
+}: {
+  group: ShownGroup
+  bagId: string
+  /** The rest is one click away. */
+  isStart: boolean
+  isNarrow: boolean
+}) {
+  const { title, description, icon: Icon } = GROUPS[kind]
+  const notSent = total - items.length
+  return (
+    <Section
+      title={
+        <>
+          <h2>{title}</h2>
+          <Badge variant="outline" className="tabular-nums">
+            {(isNarrow ? shown.length : total).toLocaleString("en")}
+          </Badge>
+        </>
+      }
+      description={description}
+    >
+      {shown.map((item) => (
+        <ItemRow key={item.id} item={item} bagId={bagId} icon={<Icon />} />
+      ))}
+      {isStart && total > shown.length ? (
+        <FramePanel className="flex justify-center py-2">
+          <ButtonLink
+            from="/bag"
+            to="."
+            search={(prev) => ({ ...prev, section: kind })}
+            preload={false}
+            variant="outline"
+            size="sm"
+          >
+            Show all {total.toLocaleString("en")}
+            <span className="sr-only"> in {title}</span>
+          </ButtonLink>
+        </FramePanel>
+      ) : (
+        notSent > 0 && (
+          <FramePanel className="text-muted-foreground">
+            and {notSent.toLocaleString("en")} more
+            {isNarrow && ", which the filter does not look at"}
+          </FramePanel>
+        )
+      )}
+    </Section>
+  )
+}
+
+function NothingShown({
+  section,
+  text,
+  onClear,
+}: {
+  section: Group["kind"] | undefined
+  text: string
+  onClear: () => void
+}) {
+  const isNarrow = text.trim() !== ""
+  return (
+    <Section
+      title={<h2>{section ? GROUPS[section].title : "Results"}</h2>}
+      description={
+        section ? GROUPS[section].description : "From every part of the bag."
+      }
+    >
+      <FramePanel className="flex flex-wrap items-center justify-between gap-3 text-muted-foreground text-sm">
+        {isNarrow
+          ? "Nothing here has this name."
+          : "The bag has nothing of this kind."}
+        {isNarrow && (
+          <Button type="button" variant="outline" size="sm" onClick={onClear}>
+            Clear filter
+          </Button>
+        )}
+      </FramePanel>
+    </Section>
   )
 }
 
@@ -211,7 +263,7 @@ function ItemRow({
               readFileAhead(queryClient, bagId, firstFile(item))
             )}
             // The link covers its row, so all of it can be pressed.
-            className="min-w-0 break-words font-medium text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+            className="min-w-0 scroll-mt-28 break-words font-medium text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
           >
             {item.title}
           </Link>
@@ -297,6 +349,11 @@ export function ContentsSkeleton() {
     <div className="flex flex-col gap-6" role="status" aria-label="Loading">
       {/* The two tabs. */}
       <Skeleton className="h-8 w-40 max-md:h-12.5" />
+      {/* The bar with the parts of the bag, and its line. */}
+      <div className="-mx-4 flex flex-col gap-2 border-b px-4 py-2 md:mx-0 md:px-0">
+        <Skeleton className="h-8 w-80 max-w-full max-md:h-11" />
+        <Skeleton className="h-8 w-full max-md:h-11" />
+      </div>
       {["skills", "servers"].map((group) => (
         <Section
           key={group}

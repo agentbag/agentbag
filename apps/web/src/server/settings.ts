@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { readSigningKey } from "./bot-signature"
 import { DEFAULT_EDITION } from "./default-edition"
 import { EDITIONS, isSelfHosted } from "./edition"
 
@@ -12,6 +13,13 @@ const WHOP_NAMES = [
   "WHOP_PRODUCT_ID",
   "WHOP_PLAN_MONTHLY_ID",
   "WHOP_PLAN_YEARLY_ID",
+] as const
+
+/** The Max plan needs all of these as well, or none: then it is not for sale. */
+const WHOP_MAX_NAMES = [
+  "WHOP_MAX_PRODUCT_ID",
+  "WHOP_MAX_PLAN_MONTHLY_ID",
+  "WHOP_MAX_PLAN_YEARLY_ID",
 ] as const
 
 const Environment = z
@@ -49,13 +57,24 @@ const Environment = z
     WHOP_PRODUCT_ID: z.string().optional(),
     WHOP_PLAN_MONTHLY_ID: z.string().optional(),
     WHOP_PLAN_YEARLY_ID: z.string().optional(),
+    WHOP_MAX_PRODUCT_ID: z.string().optional(),
+    WHOP_MAX_PLAN_MONTHLY_ID: z.string().optional(),
+    WHOP_MAX_PLAN_YEARLY_ID: z.string().optional(),
     WHOP_SANDBOX: z.enum(["0", "1"], "is neither 1 nor 0").optional(),
     SKILLS_FROM_GITHUB: z
       .enum(["on", "off"], "is neither on nor off")
       .optional(),
+    MCP_PICTURES: z.enum(["on", "off"], "is neither on nor off").optional(),
     MCP_REGISTRY_URL: z
       .url({ protocol: /^https?$/, error: "is not a web address" })
       .default("https://registry.modelcontextprotocol.io"),
+    BOT_SIGNING_KEY: z
+      .string()
+      .refine(
+        (text) => readSigningKey(text) !== null,
+        "is not an Ed25519 private key (PKCS #8, DER) in base64"
+      )
+      .optional(),
   })
   .refine((env) => !env.SMTP_HOST || env.MAIL_FROM, {
     path: ["MAIL_FROM"],
@@ -66,12 +85,31 @@ const Environment = z
     error: "and SMTP_USER must be set together",
   })
   .superRefine((env, context) => {
-    const missing = WHOP_NAMES.filter((name) => !env[name])
-    if (missing.length === WHOP_NAMES.length) return
-    for (const name of missing) {
-      const message = "is not set, and other WHOP settings are"
+    const refuse = (name: string, message: string) =>
       context.addIssue({ code: "custom", path: [name], message })
+    const sellsMax = WHOP_MAX_NAMES.some((name) => env[name])
+    const missing = WHOP_NAMES.filter((name) => !env[name])
+    if (missing.length < WHOP_NAMES.length || sellsMax) {
+      for (const name of missing) {
+        refuse(name, "is not set, and other WHOP settings are")
+      }
     }
+    if (!sellsMax) return
+    for (const name of WHOP_MAX_NAMES) {
+      if (!env[name])
+        refuse(name, "is not set, and other WHOP_MAX settings are")
+    }
+    // One plan of Whop under two names would sell Max at the price of Pro.
+    const names = [
+      "WHOP_PLAN_MONTHLY_ID",
+      "WHOP_PLAN_YEARLY_ID",
+      "WHOP_MAX_PLAN_MONTHLY_ID",
+      "WHOP_MAX_PLAN_YEARLY_ID",
+    ] as const
+    names.forEach((name, index) => {
+      const same = names.slice(0, index).find((each) => env[each] === env[name])
+      if (env[name] && same) refuse(name, `is the same as ${same}`)
+    })
   })
 
 type Environment = z.infer<typeof Environment>
@@ -96,6 +134,19 @@ function whopSettings(env: Environment) {
       monthly: env.WHOP_PLAN_MONTHLY_ID,
       yearly: env.WHOP_PLAN_YEARLY_ID,
     },
+    /** `null` while Max is not for sale. */
+    max:
+      env.WHOP_MAX_PRODUCT_ID &&
+      env.WHOP_MAX_PLAN_MONTHLY_ID &&
+      env.WHOP_MAX_PLAN_YEARLY_ID
+        ? {
+            productId: env.WHOP_MAX_PRODUCT_ID,
+            variants: {
+              monthly: env.WHOP_MAX_PLAN_MONTHLY_ID,
+              yearly: env.WHOP_MAX_PLAN_YEARLY_ID,
+            },
+          }
+        : null,
     sandbox: env.WHOP_SANDBOX === "1",
   }
 }
@@ -151,11 +202,17 @@ export function readSettings(environment: NodeJS.ProcessEnv) {
     whop: whopSettings(env),
     /** Whether skills may be read from GitHub. */
     skillsFromGitHub: env.SKILLS_FROM_GITHUB !== "off",
+    /** Whether the pictures of MCP servers may be read from their makers. */
+    mcpPictures: env.MCP_PICTURES !== "off",
     /** `null` when it was set to nothing: then there is no MCP catalogue. */
     mcpRegistryUrl:
       environment.MCP_REGISTRY_URL === ""
         ? null
         : env.MCP_REGISTRY_URL.replace(/\/+$/, ""),
+    /** Signs the requests to other sites. `null`: they are not signed. */
+    botSigningKey: env.BOT_SIGNING_KEY
+      ? readSigningKey(env.BOT_SIGNING_KEY)
+      : null,
   }
 }
 

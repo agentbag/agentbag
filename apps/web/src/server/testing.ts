@@ -13,6 +13,7 @@ import {
   FetchBlobsResponse,
   type FileEntry,
   ListVersionsResponse,
+  type PaidPlan,
   PushVersionResponse,
   ResolvedBagResponse,
   RestoreVersionResponse,
@@ -147,12 +148,17 @@ export async function addMachine(
   return deviceGrants.poll(deviceCode)
 }
 
-export async function goPro(accountId: string, status = "active") {
+export async function goPro(
+  accountId: string,
+  status = "active",
+  plan: PaidPlan = "pro"
+) {
   await db.insert(membership).values({
     accountId,
     whopMembershipId: `mem_${randomUUID()}`,
     whopProductId: "prod_test",
     whopVariantId: "plan_test",
+    plan,
     status,
   })
 }

@@ -1,39 +1,50 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { Button } from "@workspace/ui/components/button"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
-import { FolderGit2Icon, PlugIcon, SearchIcon } from "lucide-react"
+import { CheckIcon, FolderGit2Icon, SearchIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { ItemRowSkeleton } from "@/components/bag/contents"
 import { Facts, LoadProblem } from "@/components/bag/parts"
 import { ButtonAnchor } from "@/components/button-link"
+import { ChoiceMenu } from "@/components/choice-menu"
 import { ProgressButton } from "@/components/form"
 import { Badge } from "@/components/reui/badge"
 import { FramePanel } from "@/components/reui/frame"
 import { Section } from "@/components/security/section"
 import { TextLink } from "@/components/text-link"
 import { formatDay } from "@/lib/format"
-import { RUN_KINDS } from "@/lib/mcp-catalog"
-import { mcpSearchQuery } from "@/lib/mcp-queries"
+import { RUN_KINDS, type RunKind } from "@/lib/mcp-catalog"
+import { type McpSearch, mcpSearchQuery } from "@/lib/mcp-queries"
 import type { CatalogRow, McpScreen } from "@/server/services/mcpCatalogView"
+import { ServerPicture } from "./server-picture"
 
 /** After the last key, so that a word is one search. */
 const PAUSE = 250
 
+const KINDS = (Object.keys(RUN_KINDS) as RunKind[]).map((value) => ({
+  value,
+  label: RUN_KINDS[value],
+}))
+
 export function Catalog({
   screen,
-  query,
+  search,
   onSearch,
 }: {
   screen: McpScreen
-  query: string
-  onSearch: (query: string) => void
+  search: McpSearch
+  /** `search` is new in each render, so only what changes is given. */
+  onSearch: (change: Partial<McpSearch>) => void
 }) {
   const { bag, catalog } = screen
-  const list = useInfiniteQuery(mcpSearchQuery(bag.id, query))
+  const { query, kind, inBag } = search
+  const isNarrow = query !== "" || kind !== undefined || inBag
+  const list = useInfiniteQuery(mcpSearchQuery(bag.id, search))
   const { data, error, refetch, hasNextPage, fetchNextPage } = list
   const servers = data?.pages.flatMap((page) => page.servers)
   const byHand = (label: string) => (
@@ -53,9 +64,28 @@ export function Catalog({
   }
   return (
     <>
-      <SearchField query={query} onSearch={onSearch} />
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField query={query} onSearch={onSearch} />
+        <ChoiceMenu
+          name="Kind"
+          all="All kinds"
+          options={KINDS}
+          value={kind ?? null}
+          onChange={(next) => onSearch({ kind: next ?? undefined })}
+        />
+        <Button
+          type="button"
+          variant={inBag ? "secondary" : "outline"}
+          className="max-md:min-h-11"
+          aria-pressed={inBag}
+          onClick={() => onSearch({ inBag: !inBag })}
+        >
+          {inBag && <CheckIcon data-icon="inline-start" />}
+          In your bag
+        </Button>
+      </div>
       <Section
-        title={<h2>{query ? "Results" : "Catalogue"}</h2>}
+        title={<h2>{isNarrow ? "Results" : "Catalogue"}</h2>}
         description={
           catalog?.upTo
             ? `From the MCP Registry, as of ${formatDay(catalog.upTo)}.`
@@ -66,10 +96,38 @@ export function Catalog({
           <LoadProblem error={error} what="The catalogue" onRetry={refetch} />
         )}
         {!error && !servers && <RowsSkeleton />}
+        {inBag && catalog?.isUpdating && (
+          <FramePanel role="status" className="text-muted-foreground text-sm">
+            The list is being updated from the MCP Registry, which takes some
+            minutes. Until then servers of your bag may be missing here.
+          </FramePanel>
+        )}
         {servers?.length === 0 && (
-          <FramePanel className="text-muted-foreground text-sm">
-            No server has all of these words. Try fewer, or{" "}
-            {byHand("add it by hand")}.
+          <FramePanel className="flex flex-wrap items-center justify-between gap-3 text-muted-foreground text-sm">
+            <p>
+              {inBag ? (
+                catalog?.isUpdating ? (
+                  "No server of this bag is found yet."
+                ) : (
+                  "This bag has no such server of the catalogue."
+                )
+              ) : (
+                <>
+                  No server has all of these words{kind && " and runs this way"}
+                  . Try fewer, or {byHand("add it by hand")}.
+                </>
+              )}
+            </p>
+            {(kind || inBag) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onSearch({ kind: undefined, inBag: false })}
+              >
+                Clear filters
+              </Button>
+            )}
           </FramePanel>
         )}
         {servers?.map((server) => (
@@ -98,7 +156,7 @@ function SearchField({
   onSearch,
 }: {
   query: string
-  onSearch: (query: string) => void
+  onSearch: (change: Partial<McpSearch>) => void
 }) {
   const [text, setText] = useState(query)
   // The back button changes the address, and with it the field.
@@ -117,12 +175,12 @@ function SearchField({
     if (wanted === query) return
     const timer = setTimeout(() => {
       setAsked(wanted)
-      onSearch(wanted)
+      onSearch({ query: wanted })
     }, PAUSE)
     return () => clearTimeout(timer)
   }, [text, query, onSearch])
   return (
-    <InputGroup>
+    <InputGroup className="min-w-48 flex-1 max-sm:basis-full">
       <InputGroupAddon>
         <SearchIcon />
       </InputGroupAddon>
@@ -143,9 +201,7 @@ function ServerRow({ server }: { server: CatalogRow }) {
   const { name, title, description, publisher, repositoryUrl, version } = server
   return (
     <FramePanel className="flex min-h-15 items-center gap-3 py-2 transition-colors has-[a[data-row]:focus-visible]:bg-muted/50 has-[a[data-row]:hover]:bg-muted/50">
-      <span className="text-muted-foreground *:size-4">
-        <PlugIcon />
-      </span>
+      <ServerPicture server={server} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Link

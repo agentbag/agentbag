@@ -3,6 +3,7 @@ export const PRIVATE_PATHS = [
   "/api",
   "/bag",
   "/billing",
+  "/checkout-frame",
   "/device",
   "/forgot-password",
   "/machines",

@@ -23,6 +23,8 @@ import {
 const listRoute = createRoute({
   method: "get",
   path: "/packs",
+  operationId: "listPacks",
+  summary: "List the packs",
   middleware: [bearer] as const,
   request: { query: ListPacksRequest },
   responses: {
@@ -34,6 +36,8 @@ const listRoute = createRoute({
 const addRoute = createRoute({
   method: "post",
   path: "/bags/{id}/packs",
+  operationId: "addPack",
+  summary: "Add a pack to a bag",
   middleware: [bearer, smallBody] as const,
   request: {
     params: BagParams,
@@ -48,6 +52,8 @@ const addRoute = createRoute({
 const removeRoute = createRoute({
   method: "delete",
   path: "/bags/{id}/packs/{slug}",
+  operationId: "removePack",
+  summary: "Take a pack out of a bag",
   middleware: [bearer] as const,
   request: { params: BagPackParams, query: RemovePackRequest },
   responses: {

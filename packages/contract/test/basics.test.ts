@@ -15,9 +15,15 @@ test("the package depends on zod and nothing else", () => {
 })
 
 test("the free plan stores what the default account limit allows", () => {
-  expect(PLANS).toEqual(["free", "pro"])
+  expect(PLANS).toEqual(["free", "pro", "max"])
   expect(PLAN_LIMITS.free.maxAccountBytes).toBe(DEFAULT_LIMITS.maxAccountBytes)
-  expect(PRICES.yearly.amount).toBeLessThan(PRICES.monthly.amount * 12)
+  for (const { monthly, yearly } of Object.values(PRICES)) {
+    expect(yearly.amount).toBeLessThan(monthly.amount * 12)
+  }
+})
+
+test("max is pro without a limit on storage", () => {
+  expect(PLAN_LIMITS.max).toEqual({ ...PLAN_LIMITS.pro, maxAccountBytes: null })
 })
 
 test("canonicalJson does not depend on key order", () => {
