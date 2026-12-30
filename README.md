@@ -171,7 +171,7 @@ The community is on [Whop](https://whop.com/agentbag/agentbag-community/). Joini
 |---|---|
 | Ask how something works, or show your setup | [Chat](https://whop.com/agentbag/agentbag-community/) in the community |
 | Suggest a skill, a pack or an agent | [Help and ideas](https://whop.com/agentbag/agentbag-community/) in the community, or [an issue](https://github.com/agentbag/agentbag/issues/new/choose) |
-| Hear about new versions | [Announcements](https://whop.com/agentbag/), readable without joining |
+| Hear about new versions | [Releases](https://github.com/agentbag/agentbag/releases) (Watch, then Custom, then Releases), or [Announcements](https://whop.com/agentbag/) in the community, readable without joining |
 | Report a bug | [An issue](https://github.com/agentbag/agentbag/issues/new/choose), with what `agentbag doctor` prints |
 | Report a security problem | [Privately, on GitHub](https://github.com/agentbag/agentbag/security/advisories/new) |
 
