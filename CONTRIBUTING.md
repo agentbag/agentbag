@@ -2,6 +2,8 @@
 
 Bug reports and small fixes are welcome. For anything larger, open an issue first, so that you do not write something we cannot take.
 
+Not sure whether something is a bug, or how a part works? Ask in the [community](https://whop.com/agentbag/agentbag-community/), it is free to join. Everybody there and here follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Setting up
 
 You need Node 24, pnpm (`corepack enable` installs the version this repository names) and the PostgreSQL 18 programs on your `PATH`.
@@ -30,7 +32,7 @@ pnpm account add you@example.com
 
 The managed service pays for this project, and it runs the same code together with parts that are not open source. For that we need your permission to use your contribution under other licences too. You keep your copyright.
 
-Read `CLA.md`, then write this in your first pull request:
+Read `CLA.md`, then tick this line in your first pull request, or write it there:
 
 > I have read the CLA and I agree to it.
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://whop.com/agentbag/agentbag-community/
+    about: The AgentBag community on Whop has a chat and a help forum. Joining is free.
+  - name: Report a security problem
+    url: https://github.com/agentbag/agentbag/security/advisories/new
+    about: Please do not open a public issue for it. Only the maintainers see this report.

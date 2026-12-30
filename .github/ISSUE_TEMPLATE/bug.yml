@@ -1,0 +1,42 @@
+name: Something is broken
+description: The server, the dashboard or the command line tool does not do what it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The exact error text helps more than a description of it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      placeholder: |
+        1. agentbag setup --server ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What does `agentbag doctor` print?
+      description: Take your email and your server's address out of it first. Leave this empty when the tool is not involved.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: System and agent
+      placeholder: macOS 26, Claude Code
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Which server?
+      options:
+        - My own
+        - agentbag.dev
+    validations:
+      required: true
